@@ -744,17 +744,17 @@ function renderCurrencySelector() {
   `;
 
   // Insertar en el header, junto al bloque total
-  const header = document.querySelector('.header');
-  if (header) {
-  const totalBlock = header.querySelector('.total-block');
-  if (totalBlock) {
-    totalBlock.insertAdjacentElement('afterend', widget);
-    widget.style.marginLeft = 'auto';
-    widget.style.marginTop = 'var(--space-sm)';
-  } else {
-    header.appendChild(widget);
-  }
-  }
+
+  // Insertar debajo de la tabla de posiciones
+const tableCard = document.querySelector('.table-card');
+if (tableCard) {
+  tableCard.insertAdjacentElement('afterend', widget);
+  widget.style.gridColumn = '1 / -1';
+  widget.style.justifySelf = 'center';
+  widget.style.marginTop = 'var(--space-lg)';
+} else {
+  document.body.appendChild(widget); // Fallback seguro
+}
 
   // Event listeners
   widget.querySelectorAll('.currency-btn').forEach(btn => {

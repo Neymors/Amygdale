@@ -5,10 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Amygdalé — Financial Dashboard & Risk Control</title>
     <meta name="description" content="Dashboard financiero personal Local-First con seguimiento de bonos, acciones y criptoactivos.">
-    
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Lora:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
-    
+
     <link rel="stylesheet" href="style.css">
     <link rel="icon" type="image/x-icon" href="./assets/Amygdale.ico">
 </head>
@@ -17,7 +21,13 @@
     <div id="notification-stack" class="notification-stack" aria-live="polite" aria-label="Notificaciones del sistema"></div>
 
     <div class="container">
-        
+
+        <!-- Cabecera de diario -->
+        <div class="dateline">
+            <span id="mastDate">—</span>
+            <span><span id="mastBYMA">BYMA</span> &nbsp;·&nbsp; MEP <span id="mastMEP">—</span></span>
+        </div>
+
         <header class="header">
             <div class="header-info">
                 <h1>Amygdalé</h1>
@@ -27,7 +37,6 @@
                     <span class="clock-sep">|</span>
                     <span id="clockNY">NY --:--:--</span>
                 </div>
-                <!-- Widget MEP en una sola línea -->
                 <div class="mep-widget">
                     <span class="mep-label">Dólar MEP:</span>
                     <span id="mepDisplay" class="mep-value">--</span>
@@ -40,6 +49,9 @@
                 <div id="totalARS" class="metric-sub" style="text-align: right; margin-top:4px;">$0.00 ARS</div>
             </div>
         </header>
+
+        <!-- Banner de validación de activos .md -->
+        <div id="assetsBanner" class="assets-banner" role="status" hidden></div>
 
         <!-- Métricas rápidas -->
         <section class="metrics-grid">
@@ -74,7 +86,7 @@
                 </div>
                 <div id="pieLegend" class="chart-legend"></div>
             </div>
-            
+
             <div class="chart-card">
                 <div class="card-header-row">
                     <div class="card-title">Evolución Histórica</div>
@@ -94,7 +106,7 @@
         <!-- Formulario para agregar posición -->
         <section class="add-card">
             <div class="card-title">Operar / Agregar Posición</div>
-            
+
             <div class="type-selector" role="tablist">
                 <button type="button" class="type-btn active" data-type="ar" role="tab">Mercado Local (ARS/Bonos)</button>
                 <button type="button" class="type-btn" data-type="usd" role="tab">Mercado Internacional (USD)</button>
@@ -139,8 +151,26 @@
                 </table>
             </div>
         </section>
+
+        <!-- Fichas de análisis (desde /assets-md/) -->
+        <section class="assets-panel">
+            <div class="card-title">Fichas de Análisis</div>
+            <div id="assetsList" class="assets-list">
+                <p class="empty-row">Cargando fichas…</p>
+            </div>
+        </section>
     </div>
 
     <script src="./script.js"></script>
+    <script src="./assets-loader.js"></script>
+    <script src="./editorial-theme.js"></script>
+    <script>
+        // Espeja el MEP de script.js en la cabecera de diario
+        new MutationObserver(() => {
+            const src = document.getElementById('mepDisplay');
+            const dst = document.getElementById('mastMEP');
+            if (src && dst) dst.textContent = src.textContent;
+        }).observe(document.getElementById('mepDisplay'), { childList: true, characterData: true, subtree: true });
+    </script>
 </body>
 </html>
