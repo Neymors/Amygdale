@@ -1,8 +1,10 @@
+---
 ticker: ITA
 mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: ETF sectorial aeroespacial y defensa de USA vía CEDEAR para diversificación temática.
+---
 
 ### Tesis
 CEDEAR del ETF iShares U.S. Aerospace & Defense (código 8707, ratio 50:1), enfocado en contratistas y empresas aeroespaciales y de defensa de USA.

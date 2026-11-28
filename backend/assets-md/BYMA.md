@@ -1,9 +1,10 @@
+---
 ticker: BYMA
 mercado: BYMA
 moneda_base: ARS
 categoria: ACCION
 tesis_corta: Infraestructura del mercado de capitales argentino y volumen de operatoria local.
-
+---
 ### Tesis
 Bolsas y Mercados Argentinos S.A. (código 30038), posicionada como pieza central de la infraestructura bursátil, liquidación y compensación en Argentina.
 

@@ -1,8 +1,10 @@
+---
 ticker: XLV
 mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: ETF defensivo del sector salud de USA para diversificación y estabilidad relativa.
+---
 
 ### Tesis
 CEDEAR de The Health Care Select Sector ETF (código 8672, ratio 29:1), utilizado para diversificación sectorial en salud de USA y dolarización de cartera.

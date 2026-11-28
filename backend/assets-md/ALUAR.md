@@ -1,8 +1,10 @@
+---
 ticker: ALUA
 mercado: BYMA
 moneda_base: ARS
 categoria: ACCION
 tesis_corta: Aluminio con ventaja de costos energéticos y exposición exportadora.
+---
 
 ### Tesis
 Aluar es el único productor primario de aluminio del país. Su margen depende del precio internacional del aluminio y del costo de la energía.

@@ -1,8 +1,10 @@
+---
 ticker: GOOGL
 mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: Dominio en búsqueda, YouTube y cloud con posición prioritaria en el plan de compras.
+---
 
 ### Tesis
 CEDEAR de Alphabet / Google Inc. (código 8442), con alta generación de caja y prioridad alta dentro del plan de compras de acciones/CEDEARs.

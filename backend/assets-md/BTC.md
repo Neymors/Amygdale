@@ -1,8 +1,10 @@
+---
 ticker: BTC
 mercado: CRIPTO
 moneda_base: ARS
 categoria: CRIPTO
 tesis_corta: Reserva de valor descentralizada y escasez programada con enfoque de largo plazo.
+---
 
 ### Tesis
 Compra filosófica de reserva de valor y protección monetaria a largo plazo, con metas escalonadas (0,01 -> 0,1 -> 1 BTC), autocustodia y aportes graduales.

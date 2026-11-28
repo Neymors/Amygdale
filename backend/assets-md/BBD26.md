@@ -1,8 +1,10 @@
+---
 ticker: BBD26
 mercado: BYMA
 moneda_base: ARS
 categoria: LETRA
 tesis_corta: Letra de la Provincia de Buenos Aires a tasa variable con vencimiento 17/12/2026.
+---
 
 ### Tesis
 Letra de la Provincia de Buenos Aires a tasa variable con vencimiento el 17/12/2026 (código 43065), utilizada como instrumento de renta fija provincial de corto plazo en pesos.

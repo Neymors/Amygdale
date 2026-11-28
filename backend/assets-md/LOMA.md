@@ -1,8 +1,10 @@
+---
 ticker: LOMA
 mercado: BYMA
 moneda_base: ARS
 categoria: ACCION
 tesis_corta: Exposición local a cemento y construcción con sensibilidad al ciclo de obra en Argentina.
+---
 
 ### Tesis
 Loma Negra S.A. (código 30043), integrada al bloque de acciones locales para exposición a la actividad de construcción e infraestructura en Argentina.

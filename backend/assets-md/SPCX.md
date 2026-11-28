@@ -1,8 +1,10 @@
+---
 ticker: SPCX
 mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: Convicción a largo plazo en economía espacial y conectividad satelital vía CEDEAR.
+---
 
 ### Tesis
 CEDEAR de Space Exploration Tech. Corp. (código 8741, ratio 50:1), con horizonte mínimo de 3 años dentro de una visión de largo plazo enfocada en lanzamientos, infraestructura espacial y redes satelitales.

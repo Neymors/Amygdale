@@ -1,9 +1,10 @@
+---
 ticker: FXI
 mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: Exposición a grandes empresas de China (FTSE China 25) para diversificación en Asia.
-
+---
 ### Tesis
 CEDEAR del ETF iShares China Large-Cap (código 8661, ratio 5:1), utilizado para diversificación geográfica deliberada hacia Asia evitando concentrarse solo en USA o Europa.
 
