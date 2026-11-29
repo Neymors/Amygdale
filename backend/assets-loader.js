@@ -48,16 +48,29 @@ const AssetsMD = (() => {
   }
 
   function parseFrontmatter(text) {
-    const m = text.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-    if (!m) return { meta: null, body: text };
+    const clean = text.replace(/^\uFEFF/, '');
+    // 1) Formato con vallas ---  ...  ---
+    // 2) Formato sin vallas: l\u00EDneas "clave: valor" al inicio, hasta la primera l\u00EDnea en blanco
+    let block, body;
+    const m = clean.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+    if (m) {
+      block = m[1]; body = m[2];
+    } else {
+      const lines = clean.split(/\r?\n/);
+      let n = 0;
+      while (n < lines.length && /^[A-Za-z_][\w-]*\s*:/.test(lines[n])) n++;
+      if (n === 0) return { meta: null, body: clean };
+      block = lines.slice(0, n).join('\n');
+      body = lines.slice(n).join('\n');
+    }
     const meta = {};
-    m[1].split(/\r?\n/).forEach(line => {
+    block.split(/\r?\n/).forEach(line => {
       if (!line.trim() || line.trim().startsWith('#')) return;
       const i = line.indexOf(':');
       if (i < 1) return;
       meta[line.slice(0, i).trim()] = parseScalar(line.slice(i + 1));
     });
-    return { meta, body: m[2] };
+    return { meta, body };
   }
 
   /* ───────── Validación ───────── */
@@ -125,7 +138,8 @@ const AssetsMD = (() => {
 
   async function fetchAll() {
     const idxRaw = JSON.parse(await fetchText(CFG.INDEX));
-    const files = Array.isArray(idxRaw) ? idxRaw : idxRaw.files;
+    const listed = Array.isArray(idxRaw) ? idxRaw : idxRaw.files;
+    const files = Array.isArray(listed) ? [...new Set(listed.map(f => String(f).trim()).filter(Boolean))] : listed;
     if (!Array.isArray(files)) throw new Error('index.json inválido: se esperaba { "files": [...] }');
     const settled = await Promise.allSettled(files.map(f => fetchText(CFG.DIR + f).then(t => ({ file: f, text: t }))));
     const raw = [];

@@ -1,3 +1,16 @@
 {
-  "files": ["AL41.md","ALUAR.md", "AMZN.md","BBD26.md", "BTC.md","BYMA.md", "BYMA.md", "FXI.md", "GOOGL.md", "ITA.md", "LOMA.md", "SPCK.md", "XLV.md" ]
+  "files": [
+    "AL41.md", 
+    "ALUAR.md", 
+    "AMZN.md", 
+    "BBD26.md", 
+    "BTC.md", 
+    "BYMA.md",
+    "FXI.md", 
+    "GOOGL.md", 
+    "ITA.md", 
+    "LOMA.md", 
+    "SPCX.md", 
+    "XLV.md"
+  ]
 }
