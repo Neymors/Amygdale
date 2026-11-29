@@ -298,6 +298,11 @@ async function getMepPrice() {
 const priceInflight = new Map();
 const priceFailedAt = new Map();
 
+// assets-loader.js puede disparar renderAll() antes de que cargue /api/bonds.
+// Los bonos esperan esta promesa (máx. 8 s) para no valorizarse con la base vacía.
+let resolveBondsReady;
+const bondsReady = new Promise(resolve => { resolveBondsReady = resolve; });
+
 function getPrice(ticker, type) {
   const key = ticker.toUpperCase();
   if (priceInflight.has(key)) return priceInflight.get(key);
@@ -365,6 +370,8 @@ async function fetchPriceRaw(ticker, type) {
 
   try {
     if (type === 'BONO') {
+      await Promise.race([bondsReady, new Promise(r => setTimeout(r, 8000))]);
+      if (State.bondsDb.length === 0) throw new Error('Base de bonos no disponible');
       const b = State.bondsDb.find(x => x.symbol.toUpperCase() === ticker.toUpperCase());
       if (b) {
         price = b.price;
@@ -866,6 +873,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     console.error('Error cargando bonos:', e);
     NotificationManager.show('error', 'Error de bonos', 'No se pudo cargar la base de bonos. Algunas funciones pueden estar limitadas.');
     State.bondsDb = [];
+  } finally {
+    resolveBondsReady();
   }
 
   await getMepPrice();
