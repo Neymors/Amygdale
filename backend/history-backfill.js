@@ -121,8 +121,7 @@
   }
 
   const fmtLabel = (d, long) => new Date(`${d}T00:00:00Z`).toLocaleDateString('es-AR',
-    { day: 'numeric', month: 'short', ...(long ? { year: '2-digit' } : {}), timeZone: 'UTC' });
-
+    long ? { month: 'short', year: '2-digit', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' });
   window.renderLineChart = function (currentTotalUSD) {
     const ctx = $('lineChart');
     if (!ctx) return;
@@ -158,7 +157,7 @@
         interaction: { mode: 'index', intersect: false },
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => formatDisplay(c.raw) } } },
         scales: {
-          x: { ticks: { maxTicksLimit: 8, maxRotation: 0, color: '#6E7683', font: { family: 'monospace' } }, grid: { display: false } },
+          x: { ticks: { maxTicksLimit: 6, autoSkipPadding: 24, maxRotation: 0, color: '#6E7683', font: { family: 'monospace' } }, grid: { display: false } },
           y: { ticks: { color: '#6E7683', font: { family: 'monospace' }, callback: v => formatDisplay(v) }, grid: { color: 'rgba(255,255,255,0.05)' } }
         }
       }
