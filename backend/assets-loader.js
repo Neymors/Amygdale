@@ -259,8 +259,7 @@ const AssetsMD = (() => {
       <article class="asset-note">
         <header class="asset-note-head">
           <h3>${escapeHtml(a.ticker)}</h3>
-          <span class="asset-tag">${escapeHtml(String(a.meta.categoria || '—'))} · ${escapeHtml(String(a.meta.mercado))} · ${escapeHtml(String(a.meta.moneda_base || '—'))}</span>
-        </header>
+        <span class="asset-tag">${escapeHtml([...new Set([a.meta.categoria, a.meta.mercado, a.meta.moneda_base].filter(Boolean).map(String))].join(' · '))}</span>        </header>
         ${a.meta.tesis_corta ? `<p class="asset-thesis">${escapeHtml(String(a.meta.tesis_corta))}</p>` : ''}
         <details>
           <summary>Ver análisis</summary>

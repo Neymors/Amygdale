@@ -260,16 +260,62 @@ h1, h2, h3, .card-title, .subtitle, .metric-label, .total-label {
 .assets-banner ul { margin-top: var(--space-xs); padding-left: var(--space-md); list-style: disc; color: var(--ink-secondary); }
 
 .assets-panel { margin-bottom: var(--space-xl); }
-.assets-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-.asset-note { padding: var(--space-md) var(--space-lg); border-left: 1px solid var(--rule-hairline); border-bottom: 1px solid var(--rule-hairline); }
-.asset-note:first-child { border-left: none; padding-left: 0; }
-.asset-note-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-sm); flex-wrap: wrap; }
+
+.assets-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.asset-note {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+  border-left: 1px solid var(--rule-hairline);
+  border-bottom: 1px solid var(--rule-hairline);
+}
+
+/* Primera columna de cada fila: sin regla ni sangría */
+.asset-note:nth-child(4n+1) {
+  border-left: none;
+  padding-left: 0;
+}
+
+.asset-note-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
 .asset-note-head h3 { font-size: 1.3rem; }
 .asset-tag { font-family: var(--font-data); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--ink-tertiary); text-transform: uppercase; }
-.asset-thesis { font-family: var(--font-reading); font-style: italic; color: var(--ink-secondary); margin: var(--space-xs) 0 var(--space-sm); max-width: 65ch; }
+
+/* La tesis ocupa el espacio sobrante: "Ver análisis" queda alineado abajo en toda la fila */
+.asset-thesis {
+  flex: 1;
+  font-family: var(--font-reading);
+  font-style: italic;
+  color: var(--ink-secondary);
+  margin: var(--space-xs) 0 var(--space-sm);
+  max-width: 65ch;
+}
+
+.asset-note details { margin-top: auto; }
 .asset-note summary {
   cursor: pointer; font-family: var(--font-ui); font-size: 0.72rem; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-primary);
+}
+
+@media (max-width: 1100px) {
+  .assets-list { grid-template-columns: repeat(2, 1fr); }
+  .asset-note:nth-child(4n+1) { border-left: 1px solid var(--rule-hairline); padding-left: var(--space-lg); }
+  .asset-note:nth-child(2n+1) { border-left: none; padding-left: 0; }
+}
+
+@media (max-width: 640px) {
+  .assets-list { grid-template-columns: 1fr; }
+  .asset-note,
+  .asset-note:nth-child(n) { border-left: none; padding-left: 0; padding-right: 0; }
 }
 
 /* Contenido markdown (65ch, interlineado 1.65) */
