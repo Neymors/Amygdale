@@ -1,8 +1,8 @@
 ---
 ticker: BTC
-mercado: CRIPTO
+mercado: CRYPTO
 moneda_base: ARS
-categoria: CRIPTO
+categoria: CRYPTO
 tesis_corta: Reserva de valor descentralizada y escasez programada con enfoque de largo plazo.
 ---
 

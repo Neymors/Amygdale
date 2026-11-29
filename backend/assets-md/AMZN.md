@@ -1,9 +1,10 @@
+---
 ticker: AMZN
 mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: Exposición global en cloud (AWS), e-commerce y publicidad digital vía CEDEAR.
-
+---
 ### Tesis
 CEDEAR de Amazon.com, Inc. (código 8468, ratio 144:1), orientado a dolarización de largo plazo y crecimiento en infraestructura cloud, comercio electrónico y servicios digitales.
 

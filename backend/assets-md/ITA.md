@@ -21,4 +21,4 @@ CEDEAR del ETF iShares U.S. Aerospace & Defense (código 8707, ratio 50:1), enfo
 ### Operaciones registradas (boletos)
 - 04/06/2026 (Boleto #6189760): Compra de 1 VN a 6.970,00 ARS (Neto: 7.016,39 ARS).
 
-Nota de control emocional: sostener la tesis sectorial de mediano/largo plazo sin reaccionar a noticias puntuales del sector.[cite: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]s
+Nota de control emocional: sostener la tesis sectorial de mediano/largo plazo sin reaccionar a noticias puntuales del sector.
