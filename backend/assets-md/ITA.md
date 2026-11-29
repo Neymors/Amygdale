@@ -4,6 +4,9 @@ mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: ETF sectorial aeroespacial y defensa de USA vía CEDEAR para diversificación temática.
+cantidad: 1
+precio_compra: 7016.39
+dias: 177
 ---
 
 ### Tesis
@@ -19,6 +22,4 @@ CEDEAR del ETF iShares U.S. Aerospace & Defense (código 8707, ratio 50:1), enfo
 2. Normalización de entregas y mejoras de márgenes en fabricantes.
 
 ### Operaciones registradas (boletos)
-- 04/06/2026 (Boleto #6189760): Compra de 1 VN a 6.970,00 ARS (Neto: 7.016,39 ARS).
-
-Nota de control emocional: sostener la tesis sectorial de mediano/largo plazo sin reaccionar a noticias puntuales del sector.
+- 04/06/2026 : Compra de 1 VN a 6.970,00 ARS (Neto: 7.016,39 ARS).

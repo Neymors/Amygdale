@@ -4,6 +4,9 @@ mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: ETF defensivo del sector salud de USA para diversificación y estabilidad relativa.
+cantidad: 1
+precio_compra: 8294.84
+dias: 337
 ---
 
 ### Tesis
@@ -19,6 +22,4 @@ CEDEAR de The Health Care Select Sector ETF (código 8672, ratio 29:1), utilizad
 2. Perfil defensivo de flujos de caja ante desaceleraciones económicas.
 
 ### Operaciones registradas (boletos)
-- 26/12/2025 (Boleto #12710229): Compra de 1 VN a 8.240,00 ARS (Neto: 8.294,84 ARS).
-
-Nota de control emocional: mantener el rol defensivo y de largo plazo del ETF sin sobreoperar por ruido de corto plazo.
+- 26/12/2025 : Compra de 1 VN a 8.240,00 ARS (Neto: 8.294,84 ARS).

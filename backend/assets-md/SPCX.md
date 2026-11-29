@@ -4,6 +4,9 @@ mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: Convicción a largo plazo en economía espacial y conectividad satelital vía CEDEAR.
+cantidad: 1
+precio_compra: 5274.87
+dias: 163
 ---
 
 ### Tesis
@@ -19,6 +22,4 @@ CEDEAR de Space Exploration Tech. Corp. (código 8741, ratio 50:1), con horizont
 2. Consolidación de liderazgo en el sector espacial y de comunicaciones.
 
 ### Operaciones registradas (boletos)
-- 18/06/2026 (Boleto #6710491): Compra de 1 VN a 5.240,00 ARS (Neto: 5.274,87 ARS).
-
-Nota de control emocional: respetar el plazo mínimo de 3 años y la visión de largo plazo sin reaccionar a titulares diarios.
+- 18/06/2026 : Compra de 1 VN a 5.240,00 ARS (Neto: 5.274,87 ARS).

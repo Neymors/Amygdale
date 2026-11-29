@@ -4,6 +4,9 @@ mercado: BYMA
 moneda_base: ARS
 categoria: LETRA
 tesis_corta: Letra de la Provincia de Buenos Aires a tasa variable con vencimiento 17/12/2026.
+cantidad: 658
+precio_compra: 1.10
+dias: 15
 ---
 
 ### Tesis
@@ -19,6 +22,4 @@ Letra de la Provincia de Buenos Aires a tasa variable con vencimiento el 17/12/2
 2. Evolución favorable de tasas y condiciones de financiamiento provincial.
 
 ### Operaciones registradas (boletos)
-- 13/11/2026 (Boleto #12902605): Compra de 658 VN a 1,10 ARS (Neto: 724,53 ARS).
-
-Nota de control emocional: no operar por impulso de corto plazo; respetar el calendario y el rol táctico de corto vencimiento de la letra.
+- 13/11/2026 : Compra de 658 VN a 1,10 ARS (Neto: 724,53 ARS).

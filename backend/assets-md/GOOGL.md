@@ -4,6 +4,9 @@ mercado: BYMA
 moneda_base: ARS
 categoria: CEDEAR
 tesis_corta: Dominio en búsqueda, YouTube y cloud con posición prioritaria en el plan de compras.
+cantidad: 1
+precio_compra: 8450.88
+dias: 17
 ---
 
 ### Tesis
@@ -19,6 +22,4 @@ CEDEAR de Alphabet / Google Inc. (código 8442), con alta generación de caja y 
 2. Disciplina de costos, recompras y expansión de márgenes.
 
 ### Operaciones registradas (boletos)
-- 11/11/2026 (Boleto #12762081): Compra de 1 VN a 8.395,00 ARS (Neto: 8.450,88 ARS).
-
-Nota de control emocional: acumular de forma escalonada según el plan definido sin dejarse llevar por el ruido de corto plazo.
+- 11/11/2026 : Compra de 1 VN a 8.395,00 ARS (Neto: 8.450,88 ARS).
