@@ -20,14 +20,15 @@ const AssetsMD = (() => {
   const CFG = {
     DIR: './assets-md/',
     INDEX: './assets-md/index.json',
-    LS_CACHE: 'amygdale_assets_md_v1',
+    LS_CACHE: 'amygdale_assets_md_v2',
     TTL: 30 * 60 * 1000,
     REQUIRED: ['ticker', 'mercado', 'moneda_base', 'categoria'],
     ENUMS: {
       mercado: ['BYMA', 'US', 'CRYPTO'],
       moneda_base: ['ARS', 'USD'],
-      categoria: ['CEDEAR', 'BONO', 'ACCION', 'CRYPTO']
+      categoria: ['CEDEAR', 'BONO', 'LETRA', 'ACCION', 'CRYPTO']
     },
+    ALIASES: { CRIPTO: 'CRYPTO', CRIPTOMONEDA: 'CRYPTO', ACCIONES: 'ACCION', 'ACCIÓN': 'ACCION' },
     MARKED_CDN: 'https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js'
   };
 
@@ -166,8 +167,19 @@ const AssetsMD = (() => {
     state.assets = [];
     state.issues = [...fetchErrors];
     const seen = new Set();
+    const seenFiles = new Set();
     raw.forEach(({ file, text }) => {
+      if (seenFiles.has(file)) return; // mismo archivo listado dos veces
+      seenFiles.add(file);
       const { meta, body } = parseFrontmatter(text);
+      if (meta) {
+        ['mercado', 'categoria', 'moneda_base'].forEach(k => {
+          if (typeof meta[k] === 'string') {
+            const up = meta[k].trim().toUpperCase();
+            meta[k] = CFG.ALIASES[up] || up;
+          }
+        });
+      }
       const issues = validate(file, meta);
       state.issues.push(...issues);
       if (!meta || !meta.ticker || !meta.mercado) return; // sin lo mínimo no se usa
@@ -183,7 +195,7 @@ const AssetsMD = (() => {
         const cat = String(a.meta.categoria || '').toUpperCase();
         return {
           ticker: a.ticker,
-          type: cat === 'BONO' ? 'BONO' : cat === 'CRYPTO' ? 'CRYPTO' : 'ACCION',
+          type: (cat === 'BONO' || cat === 'LETRA') ? 'BONO' : cat === 'CRYPTO' ? 'CRYPTO' : 'ACCION',
           qty: a.meta.cantidad,
           ppc: a.meta.precio_compra,
           currency: String(a.meta.moneda_base || 'USD').toUpperCase(),
