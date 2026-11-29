@@ -22,4 +22,4 @@ CEDEAR de Space Exploration Tech. Corp. (código 8741, ratio 50:1), con horizont
 2. Consolidación de liderazgo en el sector espacial y de comunicaciones.
 
 ### Operaciones registradas (boletos)
-- 18/06/2026 : Compra de 1 VN a 5.240,00 ARS (Neto: 5.274,87 ARS).
+- 18/06/2026 : Compra de 1 VN a 5.240,00 ARS (Neto: 5.274,87 ARS)
