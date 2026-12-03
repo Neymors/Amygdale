@@ -1,15 +1,18 @@
 /**
  * Amygdalé — Edición Editorial (estilo The New York Times)
  * Papel y tinta · serif editorial · cifras tabulares · sin sombras
+ *
+ * Orden: reset → tokens → base → tipografía → componentes → utilidades → responsive
  */
 
+/* ───────── 1. Reset ───────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 img, canvas, svg { display: block; max-width: 100%; }
 input, button, textarea, select { font: inherit; }
 button { background: none; border: none; cursor: pointer; color: inherit; }
 
-/* ───────── Tokens ───────── */
+/* ───────── 2. Tokens ───────── */
 :root {
   --bg-paper: #FAF9F6;
   --bg-card: #FFFFFF;
@@ -36,6 +39,7 @@ button { background: none; border: none; cursor: pointer; color: inherit; }
   --notif-width: 360px;
 }
 
+/* ───────── 3. Base ───────── */
 body {
   background: var(--bg-paper);
   color: var(--ink-primary);
@@ -46,9 +50,8 @@ body {
 }
 
 .container { max-width: 1280px; margin: 0 auto; padding: var(--space-lg) var(--space-xl) var(--space-2xl); }
-@media (max-width: 768px) { .container { padding: var(--space-md); } }
 
-/* ───────── Tipografía ───────── */
+/* ───────── 4. Tipografía ───────── */
 h1, h2, h3, .card-title {
   font-family: var(--font-display);
   font-weight: 700;
@@ -82,10 +85,11 @@ h1, h2, h3, .card-title {
   font-feature-settings: "tnum";
 }
 
+/* ───────── 5. Utilidades de color ───────── */
 .pos, .up { color: var(--up); }
 .neg, .down { color: var(--down); }
 
-/* ───────── Cabecera de diario ───────── */
+/* ───────── 6. Cabecera de diario ───────── */
 .dateline {
   display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-sm);
   font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em;
@@ -105,10 +109,7 @@ h1, h2, h3, .card-title {
 }
 .header-info { flex: 1; display: flex; flex-direction: column; }
 .header h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); line-height: 1; }
-.subtitle {
-  font-size: 0.95rem;
-  margin-top: var(--space-sm);
-}
+.subtitle { font-size: 0.95rem; margin-top: var(--space-sm); }
 .clock-row { font-size: 0.72rem; color: var(--ink-secondary); margin-top: var(--space-md); display: flex; gap: var(--space-sm); }
 .clock-sep { opacity: 0.4; }
 
@@ -121,7 +122,7 @@ h1, h2, h3, .card-title {
 .total-label { font-size: 0.72rem; }
 .total-amount { font-size: 2.4rem; font-weight: 500; letter-spacing: -0.02em; }
 
-/* ───────── Métricas: columnas con regla vertical ───────── */
+/* ───────── 7. Métricas ───────── */
 .metrics-grid {
   display: grid; grid-template-columns: repeat(4, 1fr);
   margin-bottom: var(--space-xl);
@@ -134,17 +135,7 @@ h1, h2, h3, .card-title {
 .metric-sub { font-size: 0.75rem; color: var(--ink-secondary); }
 .metric-empty { color: var(--ink-tertiary); font-size: 1.2rem; }
 
-@media (max-width: 900px) {
-  .metrics-grid { grid-template-columns: repeat(2, 1fr); }
-  .metric-card:nth-child(3) { border-left: none; padding-left: 0; }
-}
-@media (max-width: 500px) {
-  .metrics-grid { grid-template-columns: 1fr; }
-  .metric-card { border-left: none; padding-left: 0; border-top: 1px solid var(--rule-hairline); }
-  .metric-card:first-child { border-top: none; }
-}
-
-/* ───────── Gráficos ───────── */
+/* ───────── 8. Gráficos ───────── */
 .charts-grid {
   display: grid; grid-template-columns: 1fr 1.8fr;
   margin-bottom: var(--space-xl);
@@ -175,13 +166,7 @@ h1, h2, h3, .card-title {
 .chart-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-md); margin-top: var(--space-md); font-size: 0.7rem; }
 .leg-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--space-xs); }
 
-@media (max-width: 900px) {
-  .charts-grid { grid-template-columns: 1fr; }
-  .chart-card, .chart-card:first-child { padding: 0 0 var(--space-lg); }
-  .chart-card + .chart-card { border-left: none; border-top: 1px solid var(--rule-hairline); padding-top: var(--space-lg); }
-}
-
-/* ───────── Formulario ───────── */
+/* ───────── 9. Formulario ───────── */
 .add-card { margin-bottom: var(--space-xl); }
 .type-selector { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-md); }
 .type-btn {
@@ -212,11 +197,7 @@ h1, h2, h3, .card-title {
   max-height: 220px; overflow-y: auto; font-family: var(--font-data); font-size: 0.78rem;
 }
 
-@media (max-width: 680px) {
-  .add-form { flex-direction: column; align-items: stretch; }
-}
-
-/* ───────── Tabla ───────── */
+/* ───────── 10. Tabla ───────── */
 .table-card { margin-bottom: var(--space-xl); }
 .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table-wrap table { width: 100%; border-collapse: collapse; text-align: left; min-width: 760px; }
@@ -235,7 +216,7 @@ h1, h2, h3, .card-title {
 .action-btn.delete:hover { color: var(--down); }
 .empty-row { text-align: center; padding: var(--space-xl); color: var(--ink-tertiary); font-style: italic; font-family: var(--font-reading); }
 
-/* ───────── Selector de moneda ───────── */
+/* ───────── 11. Selector de moneda ───────── */
 .currency-selector-widget {
   display: flex; align-items: center; justify-content: center; gap: var(--space-md);
   padding: var(--space-sm) 0; margin: var(--space-lg) auto var(--space-xl);
@@ -252,7 +233,7 @@ h1, h2, h3, .card-title {
 .currency-btn.active { background: var(--ink-primary); color: var(--bg-paper); border-color: var(--ink-primary); }
 .currency-mep-rate { font-size: 0.65rem; color: var(--ink-tertiary); padding-left: var(--space-md); border-left: 1px solid var(--rule-hairline); }
 
-/* ───────── Riesgo y bonos ───────── */
+/* ───────── 12. Riesgo y bonos ───────── */
 .risk-alerts-container { margin-top: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-sm); }
 .risk-box { padding: var(--space-sm) var(--space-md); border-left: 3px solid; font-size: 0.75rem; background: var(--bg-card); }
 .risk-box.warning { border-left-color: var(--warn); color: var(--warn); }
@@ -265,7 +246,7 @@ h1, h2, h3, .card-title {
 .bond-insight-sym { font-family: var(--font-data); font-weight: 600; }
 .bond-insight-metric { font-family: var(--font-data); font-size: 0.7rem; color: var(--ink-secondary); }
 
-/* ───────── Fichas .md ───────── */
+/* ───────── 13. Fichas .md ───────── */
 .assets-banner {
   margin-bottom: var(--space-lg); padding: var(--space-sm) var(--space-md);
   border-left: 3px solid var(--warn); background: var(--bg-card);
@@ -320,18 +301,6 @@ h1, h2, h3, .card-title {
   text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-primary);
 }
 
-@media (max-width: 1100px) {
-  .assets-list { grid-template-columns: repeat(2, 1fr); }
-  .asset-note:nth-child(4n+1) { border-left: 1px solid var(--rule-hairline); padding-left: var(--space-lg); }
-  .asset-note:nth-child(2n+1) { border-left: none; padding-left: 0; }
-}
-
-@media (max-width: 640px) {
-  .assets-list { grid-template-columns: 1fr; }
-  .asset-note,
-  .asset-note:nth-child(n) { border-left: none; padding-left: 0; padding-right: 0; }
-}
-
 /* Contenido markdown (65ch, interlineado 1.65) */
 .md-body {
   font-family: var(--font-reading); font-size: 0.95rem; line-height: 1.65;
@@ -358,7 +327,7 @@ h1, h2, h3, .card-title {
 .md-body td { border-bottom: 1px solid var(--rule-hairline); padding: var(--space-xs) var(--space-sm); }
 .md-body hr { border: none; border-top: 1px solid var(--rule-hairline); margin: var(--space-lg) 0; }
 
-/* ───────── Notificaciones ───────── */
+/* ───────── 14. Notificaciones ───────── */
 .notification-stack {
   position: fixed; top: var(--space-lg); right: var(--space-lg); z-index: 1050;
   width: var(--notif-width); max-width: calc(100% - var(--space-lg) * 2);
@@ -393,17 +362,51 @@ h1, h2, h3, .card-title {
 @keyframes notif-fade-out { 0% { opacity: 1; transform: translateX(0); } 100% { opacity: 0; transform: translateX(20px); margin-top: -100px; } }
 .notification-card.removing { animation: notif-fade-out 0.25s ease forwards; pointer-events: none; }
 
-@media (max-width: 640px) {
-  .notification-stack { top: var(--space-md); right: var(--space-md); left: var(--space-md); width: auto; max-width: none; }
-}
-
-/* ───────── Utilidades ───────── */
+/* ───────── 15. Utilidades ───────── */
 :focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
 .loading-pulse { display: inline-block; color: var(--ink-tertiary); font-size: 0.75rem; animation: pulse-opacity 1.5s infinite ease-in-out; font-family: var(--font-ui); }
 @keyframes pulse-opacity { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
 canvas { background: transparent; }
 
+/* ───────── 16. Responsive (consolidado por breakpoint) ───────── */
+
+/* ≥ 1100px no necesita overrides */
+
+/* max-width: 1100px */
+@media (max-width: 1100px) {
+  .assets-list { grid-template-columns: repeat(2, 1fr); }
+  .asset-note:nth-child(4n+1) { border-left: 1px solid var(--rule-hairline); padding-left: var(--space-lg); }
+  .asset-note:nth-child(2n+1) { border-left: none; padding-left: 0; }
+}
+
+/* max-width: 900px */
+@media (max-width: 900px) {
+  .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  .metric-card:nth-child(3) { border-left: none; padding-left: 0; }
+
+  .charts-grid { grid-template-columns: 1fr; }
+  .chart-card, .chart-card:first-child { padding: 0 0 var(--space-lg); }
+  .chart-card + .chart-card { border-left: none; border-top: 1px solid var(--rule-hairline); padding-top: var(--space-lg); }
+}
+
+/* max-width: 768px */
+@media (max-width: 768px) {
+  .container { padding: var(--space-md); }
+}
+
+/* max-width: 680px */
+@media (max-width: 680px) {
+  .add-form { flex-direction: column; align-items: stretch; }
+}
+
+/* max-width: 640px */
 @media (max-width: 640px) {
+  .assets-list { grid-template-columns: 1fr; }
+  .asset-note,
+  .asset-note:nth-child(n) { border-left: none; padding-left: 0; padding-right: 0; }
+
+  .notification-stack { top: var(--space-md); right: var(--space-md); left: var(--space-md); width: auto; max-width: none; }
+
   .header { flex-direction: column; align-items: flex-start; }
   .total-block { width: 100%; text-align: left; border-left: none; padding-left: 0; border-top: 1px solid var(--rule-hairline); padding-top: var(--space-md); }
   .total-block .metric-sub { text-align: left !important; }
@@ -411,6 +414,14 @@ canvas { background: transparent; }
   .currency-mep-rate { border-left: none; padding-left: 0; }
 }
 
+/* max-width: 500px */
+@media (max-width: 500px) {
+  .metrics-grid { grid-template-columns: 1fr; }
+  .metric-card { border-left: none; padding-left: 0; border-top: 1px solid var(--rule-hairline); }
+  .metric-card:first-child { border-top: none; }
+}
+
+/* ───────── 17. Accesibilidad: movimiento reducido ───────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
