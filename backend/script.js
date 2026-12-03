@@ -1,14 +1,19 @@
 /**
  * Amygdalé — Financial Dashboard & Risk Control
  * Vanilla JS | Local-First | Amygdalé API + Yahoo + CoinGecko + DolarApi
- * Version: 3.7 — MEP consolidado en dateline + fichas .md con prioridad de precio
+ * Version: 3.8 — Modelo mixto: .md = posición · API = precio · sistema = tenencia
  *
- * Cambios v3.7:
- *  - MEP único en la cabecera de diario (#mastMEP + #mastStatus). Sin duplicados.
- *  - Nuevo registro global window.AmygdaleFichas: las fichas .md sobreescriben
- *    el precio de cotización externa. assets-loader.js debe llamar register().
- *  - Re-render automático (debounced) cuando se registra una ficha nueva.
- *  - Marca "· MD" en la tabla para indicar que el precio viene de una ficha.
+ * Cambios v3.8:
+ *  - Nuevo window.AmygdalePositions.syncFromMd(): las fichas .md SON las posiciones.
+ *    Reemplaza las posiciones fromMd previas; respeta las manuales del formulario.
+ *  - Tenencia (days) calculada automáticamente desde la primera "Compra" en los
+ *    boletos del cuerpo del .md (extractFirstPurchaseDate + computeHoldingDays).
+ *  - Parser YAML mínimo de frontmatter (parseFrontmatter).
+ *  - AmygdaleFichas conserva la función de override de precio cuando el .md trae
+ *    un campo `price` explícito. Si no, la API manda.
+ *  - Botón ↻ Recargar fichas expuesto en DOMContentLoaded.
+ *  - deletePos bloquea el borrado de posiciones gestionadas por .md.
+ *  - MEP único en el dateline (#mastMEP + #mastStatus). Sin duplicados.
  */
 'use strict';
 
@@ -43,7 +48,7 @@ const API = {
 };
 
 /* ═══════════════════════════════════════════════
-   SISTEMA DE NOTIFICACIONES (UI/UX)
+   SISTEMA DE NOTIFICACIONES
 ═══════════════════════════════════════════════ */
 const NotificationManager = {
   activeHashes: new Set(),
@@ -153,15 +158,51 @@ function escapeHtml(str) {
 }
 
 /* ═══════════════════════════════════════════════
-   REGISTRO DE FICHAS .MD
-   assets-loader.js debe llamar a:
-     window.AmygdaleFichas.register('GD30', {
-       price: 62.5,       // obligatorio, en la moneda de la posición
-       change: 1.2,       // opcional, % diario (ACCION/CRYPTO)
-       tir: 8.4,          // opcional, TIR (solo BONO; tiene prioridad sobre change)
-       name: 'Bonar 2030' // opcional
-     });
-   Las fichas tienen prioridad absoluta sobre la cotización externa.
+   PARSER DE FRONTMATTER (.md)
+   YAML mínimo: clave: valor. Ignora listas, anidamientos y comentarios.
+═══════════════════════════════════════════════ */
+function parseFrontmatter(raw) {
+  if (!raw) return { data: {}, body: '' };
+  const m = raw.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?([\s\S]*)$/);
+  if (!m) return { data: {}, body: raw };
+  const data = {};
+  m[1].split(/\r?\n/).forEach(line => {
+    const kv = line.match(/^([\w_áéíóúñ]+)\s*:\s*(.*)$/i);
+    if (!kv) return;
+    let val = kv[2].trim();
+    if ((val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    data[kv[1].trim()] = val;
+  });
+  return { data, body: m[2] };
+}
+
+/* Extrae la fecha más antigua de "DD/MM/YYYY : Compra ..." en el cuerpo */
+function extractFirstPurchaseDate(body) {
+  const re = /(\d{2})\/(\d{2})\/(\d{4})\s*:\s*Compra/gi;
+  let earliest = null, m;
+  while ((m = re.exec(body || '')) !== null) {
+    const iso = `${m[3]}-${m[2]}-${m[1]}`;
+    const t = Date.parse(iso);
+    if (!isNaN(t) && (earliest === null || t < earliest)) earliest = t;
+  }
+  return earliest !== null ? new Date(earliest).toISOString().slice(0, 10) : null;
+}
+
+/* Tenencia viva: si hay firstPurchaseDate, se recalcula cada día */
+function computeHoldingDays(pos) {
+  if (pos && pos.firstPurchaseDate) {
+    const t = Date.parse(pos.firstPurchaseDate);
+    if (!isNaN(t)) return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+  }
+  return Number(pos && pos.days) || 0;
+}
+
+/* ═══════════════════════════════════════════════
+   REGISTRO DE FICHAS .MD (override de PRECIO)
+   Solo se usa cuando el .md trae `price` explícito.
 ═══════════════════════════════════════════════ */
 const _fichas = new Map();
 let _fichaRenderTimer = null;
@@ -207,13 +248,63 @@ window.AmygdaleFichas = {
     return _fichas.get(String(ticker).toUpperCase().trim()) || null;
   },
 
-  all() {
-    return Array.from(_fichas.values());
-  },
+  all() { return Array.from(_fichas.values()); },
 
-  clear() {
-    _fichas.clear();
-    scheduleFichaRender();
+  clear() { _fichas.clear(); scheduleFichaRender(); }
+};
+
+/* ═══════════════════════════════════════════════
+   SINCRONIZACIÓN DE POSICIONES DESDE .MD
+   Las fichas .md definen la posición. Las manuales se conservan.
+═══════════════════════════════════════════════ */
+window.AmygdalePositions = {
+  syncFromMd(fichas) {
+    const fromMd = [];
+    const seen = new Set();
+
+    (fichas || []).forEach(f => {
+      if (!f || !f.ticker) return;
+      const key = String(f.ticker).toUpperCase().trim();
+      if (seen.has(key)) return;
+      seen.add(key);
+
+      const qty = Number(f.cantidad ?? f.qty);
+      const ppc = Number(f.precio_compra ?? f.ppc);
+      if (!Number.isFinite(qty) || qty <= 0) return;
+      if (!Number.isFinite(ppc) || ppc <= 0) return;
+
+      const rawCurrency = String(f.moneda_base || f.currency || 'USD').toUpperCase();
+      const currency = rawCurrency === 'ARS' ? 'ARS' : 'USD';
+
+      const rawType = String(f.mercado || f.categoria || f.type || '').toUpperCase();
+      let type;
+      if (rawType === 'CRYPTO') type = 'CRYPTO';
+      else if (rawType === 'BONO') type = 'BONO';
+      else if (rawType === 'ACCION' || rawType === 'ACCIÓN') type = 'ACCION';
+      else type = currency === 'ARS'
+        ? (State.bondsDb.some(x => x.symbol.toUpperCase() === key) ? 'BONO' : 'ACCION')
+        : 'ACCION';
+
+      const firstPurchaseDate = f.firstPurchaseDate || extractFirstPurchaseDate(f.body || '');
+
+      fromMd.push({
+        ticker: key,
+        type,
+        qty,
+        ppc,
+        currency,
+        days: Number(f.dias ?? f.days) || 0,
+        firstPurchaseDate: firstPurchaseDate || null,
+        fromMd: true
+      });
+    });
+
+    // Conservar manuales, reemplazar fromMd
+    State.positions = [
+      ...State.positions.filter(p => !p.fromMd),
+      ...fromMd
+    ];
+    Storage.set(CONFIG.LS_POSITIONS, State.positions);
   }
 };
 
@@ -224,14 +315,14 @@ const State = {
   positions: [],
   bondsDb: [],
   mepPrice: CONFIG.DEFAULT_MEP,
-  baseCurrency: 'USD', // 'USD' | 'ARS'
+  baseCurrency: 'USD',
   activeType: 'ALL',
   activeRange: '1M',
   charts: { donut: null, line: null }
 };
 
 /* ═══════════════════════════════════════════════
-   MONEDA BASE — helpers de conversión
+   MONEDA BASE
 ═══════════════════════════════════════════════ */
 function toDisplay(usdValue) {
   return State.baseCurrency === 'ARS' ? usdValue * State.mepPrice : usdValue;
@@ -333,7 +424,6 @@ async function getMepPrice() {
     console.error('Error Dólar MEP:', e);
   }
 
-  // Fallback
   State.mepPrice = CONFIG.DEFAULT_MEP;
   if (mast) mast.textContent = formatARS(CONFIG.DEFAULT_MEP);
   if (mastStatus) mastStatus.textContent = ': offline';
@@ -349,7 +439,7 @@ const bondsReady = new Promise(resolve => { resolveBondsReady = resolve; });
 function getPrice(ticker, type) {
   const key = ticker.toUpperCase().trim();
 
-  // 0) Ficha .md — prioridad absoluta
+  // Ficha .md con precio explícito → prioridad absoluta
   const ficha = _fichas.get(key);
   if (ficha) {
     const isBono = type === 'BONO';
@@ -419,7 +509,7 @@ async function fetchPriceRaw(ticker, type) {
   const key = ticker.toUpperCase().trim();
   const now = Date.now();
 
-  // Ficha .md: por si getPrice no la vio (defensa en profundidad)
+  // Defensa en profundidad
   const ficha = _fichas.get(key);
   if (ficha) {
     return {
@@ -528,6 +618,7 @@ async function processPositions() {
       currentPriceUSD,
       currentPriceOriginal: live.price,
       change: live.change,
+      days: computeHoldingDays(pos),    // ← tenencia viva
       subtotalUSD,
       pnlAbsUSD,
       pnlPct,
@@ -785,7 +876,7 @@ async function renderBondsInsightWidget() {
 }
 
 /* ═══════════════════════════════════════════════
-   FORMULARIO
+   FORMULARIO (alta manual — atajo opcional)
 ═══════════════════════════════════════════════ */
 async function handleAdd(e) {
   e.preventDefault();
@@ -809,6 +900,13 @@ async function handleAdd(e) {
 
   if (!ticker || isNaN(qty) || qty <= 0 || isNaN(ppc) || ppc <= 0) {
     if (errorDiv) errorDiv.textContent = 'Complete todos los campos con valores positivos.';
+    return;
+  }
+
+  // Si el ticker ya lo gestiona un .md, no se duplica desde el formulario
+  const existing = State.positions.find(p => p.ticker.toUpperCase() === ticker);
+  if (existing && existing.fromMd) {
+    if (errorDiv) errorDiv.textContent = `${ticker} está gestionado por un archivo .md. Editá el archivo para cambiar la tenencia.`;
     return;
   }
 
@@ -992,18 +1090,50 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   window.deletePos = async (index) => {
-    if (index < 0 || index >= State.positions.length) return;
-    const removed = State.positions[index];
+    const pos = State.positions[index];
+    if (!pos) return;
+    if (pos.fromMd) {
+      NotificationManager.show('warning', 'Posición gestionada por .md',
+        `Editá o eliminá assets-md/${pos.ticker}.md para quitarla.`, 5000);
+      return;
+    }
     State.positions.splice(index, 1);
     Storage.set(CONFIG.LS_POSITIONS, State.positions);
     await renderAll();
-    NotificationManager.show('info', 'Posición eliminada', `${removed.ticker} removido de la cartera.`, 3500);
+    NotificationManager.show('info', 'Posición eliminada', `${pos.ticker} removido de la cartera.`, 3500);
   };
+
+  // Botón ↻ Recargar fichas (.md)
+  const reloadBtn = $('reloadFichasBtn');
+  if (reloadBtn && typeof window.loadAssetsFromMd === 'function') {
+    reloadBtn.onclick = async () => {
+      reloadBtn.disabled = true;
+      reloadBtn.textContent = '↻ Cargando…';
+      try {
+        await window.loadAssetsFromMd();
+        await renderAll();
+        NotificationManager.show('success', 'Fichas recargadas',
+          'Posiciones y precios sincronizados desde .md', 3000);
+      } catch (e) {
+        NotificationManager.show('error', 'Error recargando', e.message, 5000);
+      } finally {
+        reloadBtn.disabled = false;
+        reloadBtn.textContent = '↻ Recargar';
+      }
+    };
+  }
 
   NotificationManager.show('info', 'Sistema Listo', 'Motor de riesgo e interfaz sincronizados.', 4000);
 
-  // Marcar el dashboard como listo para que el registro de fichas
-  // pueda disparar re-render sin condiciones de carrera.
   window.__amygdaleReady = true;
   if (_fichas.size > 0) scheduleFichaRender();
 });
+
+/* ═══════════════════════════════════════════════
+   EXPORTS (para assets-loader.js)
+═══════════════════════════════════════════════ */
+window.AmygdaleUtils = {
+  parseFrontmatter,
+  extractFirstPurchaseDate,
+  computeHoldingDays
+};

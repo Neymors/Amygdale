@@ -98,9 +98,9 @@
             </div>
         </section>
 
-        <!-- Formulario para agregar posición -->
+        <!-- Formulario para agregar posición (atajo manual) -->
         <section class="add-card">
-            <div class="card-title">Operar / Agregar Posición</div>
+            <div class="card-title">Agregar Posición Manual</div>
 
             <div class="type-selector" role="tablist">
                 <button type="button" class="type-btn active" data-type="ar" role="tab">Mercado Local (ARS/Bonos)</button>
@@ -119,6 +119,9 @@
                 <button type="button" id="addBtn" class="add-btn">+ Agregar</button>
             </form>
             <div id="addError" class="error-msg"></div>
+            <p class="metric-sub" style="margin-top:var(--space-sm); color:var(--ink-tertiary);">
+                Los activos gestionados por archivos <code>.md</code> en <code>assets-md/</code> aparecen automáticamente y no se pueden duplicar desde aquí.
+            </p>
         </section>
 
         <!-- Tabla de posiciones -->
@@ -141,7 +144,7 @@
                         </tr>
                     </thead>
                     <tbody id="posTable">
-                        <tr><td colspan="10" class="empty-row">Agregá tu primera posición para iniciar el análisis ↑</td></tr>
+                        <tr><td colspan="10" class="empty-row">Agregá tu primera posición o esperá la carga de fichas .md ↑</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -149,7 +152,10 @@
 
         <!-- Fichas de análisis (desde /assets-md/) -->
         <section class="assets-panel">
-            <div class="card-title">Fichas de Análisis</div>
+            <div class="card-header-row">
+                <div class="card-title">Fichas de Análisis</div>
+                <button id="reloadFichasBtn" class="range-btn" type="button" title="Releer .md y re-renderizar">↻ Recargar</button>
+            </div>
             <div id="assetsList" class="assets-list">
                 <p class="empty-row">Cargando fichas…</p>
             </div>
