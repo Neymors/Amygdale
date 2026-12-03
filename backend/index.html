@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..800;1,6..72,400..800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400..600&display=swap" rel="stylesheet">
-    
+
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" defer></script>
 
@@ -25,7 +25,7 @@
         <!-- Cabecera de diario -->
         <div class="dateline">
             <span id="mastDate">—</span>
-            <span><span id="mastBYMA">BYMA</span> &nbsp;·&nbsp; MEP <span id="mastMEP">—</span></span>
+            <span><span id="mastBYMA">BYMA</span><span id="mastStatus">: —</span> &nbsp;·&nbsp; MEP <span id="mastMEP">—</span></span>
         </div>
 
         <header class="header">
@@ -36,11 +36,6 @@
                     <span id="clockAR">BA --:--:--</span>
                     <span class="clock-sep">|</span>
                     <span id="clockNY">NY --:--:--</span>
-                </div>
-                <div class="mep-widget">
-                    <span class="mep-label">Dólar MEP:</span>
-                    <span id="mepDisplay" class="mep-value">--</span>
-                    <span id="mepStatus" class="mep-status"></span>
                 </div>
             </div>
             <div class="total-block">
@@ -164,14 +159,6 @@
     <script src="./script.js"></script>
     <script src="./assets-loader.js"></script>
     <script src="./editorial-theme.js"></script>
-    <script>
-        // Espeja el MEP de script.js en la cabecera de diario
-        new MutationObserver(() => {
-            const src = document.getElementById('mepDisplay');
-            const dst = document.getElementById('mastMEP');
-            if (src && dst) dst.textContent = src.textContent;
-        }).observe(document.getElementById('mepDisplay'), { childList: true, characterData: true, subtree: true });
-    </script>
     <script src="./history-backfill.js"></script>
 </body>
 </html>

@@ -1,13 +1,14 @@
 /**
  * Amygdalé — Financial Dashboard & Risk Control
  * Vanilla JS | Local-First | Amygdalé API + Yahoo + CoinGecko + DolarApi
- * Version: 3.6 — Anti-429 price layer, crypto via Yahoo, cost fallback for unquoted bonds
+ * Version: 3.7 — MEP consolidado en dateline + fichas .md con prioridad de precio
  *
- * Cambios v3.6:
- *  - getPrice(): deduplica pedidos simultáneos y aplica cooldown tras un fallo.
- *  - Cripto: Yahoo (BTC-USD) primero, CoinGecko de respaldo.
- *  - Bonos/letras sin cotización en la base: se valorizan a costo (PPC).
- *  - El MEP se espeja en la cabecera de diario (#mastMEP) desde getMepPrice().
+ * Cambios v3.7:
+ *  - MEP único en la cabecera de diario (#mastMEP + #mastStatus). Sin duplicados.
+ *  - Nuevo registro global window.AmygdaleFichas: las fichas .md sobreescriben
+ *    el precio de cotización externa. assets-loader.js debe llamar register().
+ *  - Re-render automático (debounced) cuando se registra una ficha nueva.
+ *  - Marca "· MD" en la tabla para indicar que el precio viene de una ficha.
  */
 'use strict';
 
@@ -152,6 +153,71 @@ function escapeHtml(str) {
 }
 
 /* ═══════════════════════════════════════════════
+   REGISTRO DE FICHAS .MD
+   assets-loader.js debe llamar a:
+     window.AmygdaleFichas.register('GD30', {
+       price: 62.5,       // obligatorio, en la moneda de la posición
+       change: 1.2,       // opcional, % diario (ACCION/CRYPTO)
+       tir: 8.4,          // opcional, TIR (solo BONO; tiene prioridad sobre change)
+       name: 'Bonar 2030' // opcional
+     });
+   Las fichas tienen prioridad absoluta sobre la cotización externa.
+═══════════════════════════════════════════════ */
+const _fichas = new Map();
+let _fichaRenderTimer = null;
+
+function scheduleFichaRender() {
+  clearTimeout(_fichaRenderTimer);
+  _fichaRenderTimer = setTimeout(() => {
+    if (window.__amygdaleReady) {
+      renderAll().catch(err => console.error('[Fichas] Re-render falló:', err));
+    }
+  }, 250);
+}
+
+window.AmygdaleFichas = {
+  register(ticker, data) {
+    if (!ticker) return;
+    const key = String(ticker).toUpperCase().trim();
+    const entry = (typeof data === 'object' && data !== null)
+      ? { ticker: key, ...data }
+      : { ticker: key, price: data };
+
+    const price = Number(entry.price);
+    if (!Number.isFinite(price) || price <= 0) return;
+
+    entry.price = price;
+    entry.change = Number(entry.change) || 0;
+    if (entry.tir !== undefined) entry.tir = Number(entry.tir) || 0;
+    entry.name = entry.name || key;
+
+    _fichas.set(key, entry);
+    scheduleFichaRender();
+  },
+
+  registerMany(items) {
+    (items || []).forEach(item => {
+      if (item && (item.ticker || item.symbol)) {
+        this.register(item.ticker || item.symbol, item);
+      }
+    });
+  },
+
+  get(ticker) {
+    return _fichas.get(String(ticker).toUpperCase().trim()) || null;
+  },
+
+  all() {
+    return Array.from(_fichas.values());
+  },
+
+  clear() {
+    _fichas.clear();
+    scheduleFichaRender();
+  }
+};
+
+/* ═══════════════════════════════════════════════
    ESTADO GLOBAL
 ═══════════════════════════════════════════════ */
 const State = {
@@ -167,17 +233,14 @@ const State = {
 /* ═══════════════════════════════════════════════
    MONEDA BASE — helpers de conversión
 ═══════════════════════════════════════════════ */
-// Convierte un valor USD al display según moneda base
 function toDisplay(usdValue) {
   return State.baseCurrency === 'ARS' ? usdValue * State.mepPrice : usdValue;
 }
 
-// Formatea un valor ya en moneda display
 function formatDisplay(val) {
   return State.baseCurrency === 'ARS' ? formatARS(val) : formatUSD(val);
 }
 
-// Símbolo/label de la moneda activa
 function currencyLabel() {
   return State.baseCurrency === 'ARS' ? 'ARS' : 'USD';
 }
@@ -241,25 +304,17 @@ async function fetchWithProxy(baseUrl, params = {}) {
 }
 
 async function getMepPrice() {
-  const displayEl = $('mepDisplay');
-  const statusEl = $('mepStatus');
+  const mast = $('mastMEP');
+  const mastStatus = $('mastStatus');
 
-  if (displayEl) displayEl.innerHTML = '<span class="loading-pulse">...</span>';
-  if (statusEl) statusEl.textContent = '';
+  if (mast) mast.innerHTML = '<span class="loading-pulse">...</span>';
+  if (mastStatus) mastStatus.textContent = ': —';
 
   try {
     const data = await fetchWithProxy(API.DOLARAPI);
     if (data && data.venta) {
       State.mepPrice = Number(data.venta);
-      if (displayEl) displayEl.textContent = formatARS(State.mepPrice);
-
-      // Cabecera de diario
-      const mast = $('mastMEP');
       if (mast) mast.textContent = formatARS(State.mepPrice);
-
-      // Actualizar tasa en el selector de moneda si está visible
-      const rateEl = document.querySelector('#currency-selector-widget .currency-mep-rate');
-      if (rateEl) rateEl.textContent = `MEP: ${formatARS(State.mepPrice)}`;
 
       const now = new Date();
       const horaArg = new Date(now.toLocaleString('en-US', { timeZone: 'America/Argentina/Buenos_Aires' }));
@@ -267,53 +322,58 @@ async function getMepPrice() {
       const hora = horaArg.getHours();
       const minutos = horaArg.getMinutes();
 
-      let mercadoAbierto = (diaSemana >= 1 && diaSemana <= 5) && (hora > 11 || (hora === 11 && minutos >= 0)) && (hora < 17 || (hora === 17 && minutos === 0));
+      const mercadoAbierto = (diaSemana >= 1 && diaSemana <= 5)
+        && (hora > 11 || (hora === 11 && minutos >= 0))
+        && (hora < 17 || (hora === 17 && minutos === 0));
 
-      if (statusEl) {
-        if (mercadoAbierto) {
-          const timeStr = horaArg.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-          statusEl.textContent = `(Actualizado ${timeStr})`;
-        } else {
-          statusEl.textContent = '(Mercado Cerrado)';
-        }
-      }
+      if (mastStatus) mastStatus.textContent = mercadoAbierto ? ': abierto' : ': cerrado';
       return;
     }
   } catch (e) {
     console.error('Error Dólar MEP:', e);
-    if (displayEl) displayEl.innerHTML = `<span class="neg">${formatARS(CONFIG.DEFAULT_MEP)}</span>`;
-    if (statusEl) statusEl.textContent = '(Offline)';
   }
+
+  // Fallback
   State.mepPrice = CONFIG.DEFAULT_MEP;
-  if (displayEl && !displayEl.innerHTML.includes('Fallback')) displayEl.textContent = formatARS(CONFIG.DEFAULT_MEP);
-  if (statusEl && !statusEl.textContent) statusEl.textContent = '(Sin conexión)';
-  const mastFallback = $('mastMEP');
-  if (mastFallback) mastFallback.textContent = formatARS(CONFIG.DEFAULT_MEP);
+  if (mast) mast.textContent = formatARS(CONFIG.DEFAULT_MEP);
+  if (mastStatus) mastStatus.textContent = ': offline';
 }
 
-/* ───────── Capa anti-429: dedupe + cooldown ─────────
-   - Si ya hay un pedido en vuelo para el mismo ticker, se reutiliza.
-   - Si el último intento falló hace menos de FAIL_COOLDOWN, no se reintenta
-     (se devuelve lo que haya en caché, aunque esté vencido). */
+/* ───────── Capa anti-429: dedupe + cooldown ───────── */
 const priceInflight = new Map();
 const priceFailedAt = new Map();
 
-// assets-loader.js puede disparar renderAll() antes de que cargue /api/bonds.
-// Los bonos esperan esta promesa (máx. 8 s) para no valorizarse con la base vacía.
 let resolveBondsReady;
 const bondsReady = new Promise(resolve => { resolveBondsReady = resolve; });
 
 function getPrice(ticker, type) {
-  const key = ticker.toUpperCase();
+  const key = ticker.toUpperCase().trim();
+
+  // 0) Ficha .md — prioridad absoluta
+  const ficha = _fichas.get(key);
+  if (ficha) {
+    const isBono = type === 'BONO';
+    const change = isBono
+      ? (ficha.tir !== undefined ? ficha.tir : ficha.change)
+      : ficha.change;
+    return Promise.resolve({
+      price: ficha.price,
+      change: Number(change) || 0,
+      name: ficha.name || key,
+      ts: Date.now(),
+      source: 'ficha'
+    });
+  }
+
   if (priceInflight.has(key)) return priceInflight.get(key);
 
   const failed = priceFailedAt.get(key);
   if (failed && Date.now() - failed < CONFIG.FAIL_COOLDOWN) {
-    const c = Storage.get(CONFIG.LS_CACHE, {})[ticker];
-    return Promise.resolve(c || { price: 0, change: 0, name: ticker, ts: 0 });
+    const c = Storage.get(CONFIG.LS_CACHE, {})[key];
+    return Promise.resolve(c || { price: 0, change: 0, name: key, ts: 0 });
   }
 
-  const p = fetchPriceRaw(ticker, type)
+  const p = fetchPriceRaw(key, type)
     .then(r => {
       const stale = !(r.price > 0) || Date.now() - r.ts > CONFIG.CACHE_TTL;
       if (stale) priceFailedAt.set(key, Date.now());
@@ -326,7 +386,6 @@ function getPrice(ticker, type) {
   return p;
 }
 
-// Extrae último cierre y variación % de una respuesta de Yahoo chart
 function parseYahooChart(data) {
   const result = data?.chart?.result;
   if (!result || result.length === 0) throw new Error('Estructura Yahoo inválida');
@@ -357,47 +416,57 @@ function parseYahooChart(data) {
 }
 
 async function fetchPriceRaw(ticker, type) {
-  const cache = Storage.get(CONFIG.LS_CACHE, {});
+  const key = ticker.toUpperCase().trim();
   const now = Date.now();
 
-  if (cache[ticker] && (now - cache[ticker].ts < CONFIG.CACHE_TTL) && cache[ticker].price > 0) {
-    return cache[ticker];
+  // Ficha .md: por si getPrice no la vio (defensa en profundidad)
+  const ficha = _fichas.get(key);
+  if (ficha) {
+    return {
+      price: ficha.price,
+      change: Number(ficha.change) || 0,
+      name: ficha.name || key,
+      ts: now,
+      source: 'ficha'
+    };
+  }
+
+  const cache = Storage.get(CONFIG.LS_CACHE, {});
+  if (cache[key] && (now - cache[key].ts < CONFIG.CACHE_TTL) && cache[key].price > 0) {
+    return cache[key];
   }
 
   let price = 0;
   let change = 0;
-  let name = ticker;
+  let name = key;
 
   try {
     if (type === 'BONO') {
       await Promise.race([bondsReady, new Promise(r => setTimeout(r, 8000))]);
       if (State.bondsDb.length === 0) throw new Error('Base de bonos no disponible');
-      const b = State.bondsDb.find(x => x.symbol.toUpperCase() === ticker.toUpperCase());
+      const b = State.bondsDb.find(x => x.symbol.toUpperCase() === key);
       if (b) {
         price = b.price;
         change = b.tir;
         name = b.name;
       } else {
-        // Letras/bonos fuera de la base: se valorizan a costo (sin cotización)
-        const own = State.positions.find(p => p.ticker.toUpperCase() === ticker.toUpperCase());
-        if (!own) throw new Error(`Bono ${ticker} no encontrado en la base local`);
+        const own = State.positions.find(p => p.ticker.toUpperCase() === key);
+        if (!own) throw new Error(`Bono ${key} no encontrado en la base local`);
         price = own.ppc;
         change = 0;
-        name = ticker;
+        name = key;
       }
     }
     else if (type === 'CRYPTO') {
       try {
-        // 1) Yahoo (sin límite por IP)
-        const data = await fetchWithProxy(`${API.YAHOO}${ticker.toUpperCase()}-USD`, { interval: '1d', range: '2d' });
+        const data = await fetchWithProxy(`${API.YAHOO}${key}-USD`, { interval: '1d', range: '2d' });
         const y = parseYahooChart(data);
         price = y.price;
         change = y.change;
         if (y.name) name = y.name;
       } catch (yahooErr) {
-        // 2) CoinGecko de respaldo
         const idMap = { 'BTC': 'bitcoin', 'ETH': 'ethereum', 'USDT': 'tether', 'SOL': 'solana', 'WLFI': 'world-liberty-financial' };
-        const id = idMap[ticker.toUpperCase()] || ticker.toLowerCase();
+        const id = idMap[key] || key.toLowerCase();
         const data = await fetchWithProxy(API.COINGECKO, { ids: id, vs_currencies: 'usd', include_24hr_change: 'true' });
         if (!data[id]) throw new Error('Crypto no encontrado');
         price = data[id].usd;
@@ -405,11 +474,13 @@ async function fetchPriceRaw(ticker, type) {
       }
     }
     else {
-      let symbol = ticker.toUpperCase().trim();
+      let symbol = key;
       const localTickers = ['ALUA', 'BYMA', 'YPFD', 'PAMP', 'GGAL', 'BMA', 'EDN', 'CEPU', 'TGSU2'];
       const storedPositions = Storage.get(CONFIG.LS_POSITIONS, []);
       const matchedStored = storedPositions.find(p => p.ticker.toUpperCase().trim() === symbol);
-      const isLocalAsset = localTickers.includes(symbol) || (matchedStored && matchedStored.currency === 'ARS') || (State.positions.some(p => p.ticker.toUpperCase().trim() === symbol && p.currency === 'ARS'));
+      const isLocalAsset = localTickers.includes(symbol)
+        || (matchedStored && matchedStored.currency === 'ARS')
+        || (State.positions.some(p => p.ticker.toUpperCase().trim() === symbol && p.currency === 'ARS'));
       if (isLocalAsset && !symbol.endsWith('.BA')) symbol = `${symbol}.BA`;
 
       const data = await fetchWithProxy(`${API.YAHOO}${symbol}`, { interval: '1d', range: '2d' });
@@ -420,12 +491,12 @@ async function fetchPriceRaw(ticker, type) {
     }
 
     const updatedAsset = { price, change, name, ts: now };
-    cache[ticker] = updatedAsset;
+    cache[key] = updatedAsset;
     Storage.set(CONFIG.LS_CACHE, cache);
     return updatedAsset;
   } catch (err) {
-    console.error(`Error ${ticker}:`, err.message);
-    return cache[ticker] || { price: 0, change: 0, name: ticker, ts: 0 };
+    console.error(`Error ${key}:`, err.message);
+    return cache[key] || { price: 0, change: 0, name: key, ts: 0 };
   }
 }
 
@@ -459,7 +530,8 @@ async function processPositions() {
       change: live.change,
       subtotalUSD,
       pnlAbsUSD,
-      pnlPct
+      pnlPct,
+      fromFicha: live.source === 'ficha'
     });
 
     if (State.activeType === 'ALL' || pos.type === State.activeType) {
@@ -479,7 +551,6 @@ async function renderAll() {
   const metricIds = ['todayPct', 'todayAbs', 'totalGain', 'totalGainPct', 'bestTicker', 'bestPct', 'posCount', 'totalUSD', 'totalARS'];
   metricIds.forEach(id => { const el = $(id); if (el) el.innerHTML = '<span class="loading-pulse">Calculando...</span>'; });
 
-  // Actualizar etiqueta del bloque total según moneda activa
   const totalLabelEl = document.querySelector('.total-label');
   if (totalLabelEl) totalLabelEl.textContent = `Valor Total (${currencyLabel()})`;
 
@@ -513,14 +584,19 @@ async function renderAll() {
         const changeClass = p.change >= 0 ? 'up' : 'down';
         const pnlClass = p.pnlAbsUSD >= 0 ? 'up' : 'down';
 
-        // Precios en moneda display
         const displayCurrentPrice = toDisplay(p.currentPriceUSD);
         const displayPPC = toDisplay(p.currency === 'ARS' ? p.ppc / State.mepPrice : p.ppc);
         const displayPnL = toDisplay(p.pnlAbsUSD);
+
+        const typeLabel = p.type === 'BONO' ? 'BONO' : p.type === 'CRYPTO' ? 'CRYPTO' : 'ACCIÓN';
+        const fichaMark = p.fromFicha
+          ? ` · <span title="Precio según ficha .md" style="color:var(--warn);">MD</span>`
+          : '';
+
         tr.innerHTML = `
         <td>
           <div class="ticker-main">${escapeHtml(p.ticker.toUpperCase())}</div>
-          <div class="asset-type">${p.type === 'BONO' ? 'BONO' : p.type === 'CRYPTO' ? 'CRYPTO' : 'ACCIÓN'}</div>
+          <div class="asset-type">${typeLabel}${fichaMark}</div>
         </td>
         <td><div class="price-display">${formatDisplay(displayCurrentPrice)}</div></td>
         <td class="${changeClass}">${p.type === 'BONO' ? 'TIR: ' : ''}${formatPct(p.change)}</td>
@@ -551,7 +627,6 @@ async function renderAll() {
   const prevTotalPortfolioUSD = totalUSD - todayAbsUSD;
   const todayPct = prevTotalPortfolioUSD > 0 ? (todayAbsUSD / prevTotalPortfolioUSD) * 100 : 0;
 
-  // Totales en moneda base
   const displayTotal = toDisplay(totalUSD);
   const displaySecondary = State.baseCurrency === 'ARS'
     ? formatUSD(totalUSD)
@@ -559,7 +634,6 @@ async function renderAll() {
 
   if ($('totalUSD')) $('totalUSD').textContent = formatDisplay(displayTotal);
   if ($('totalARS')) $('totalARS').textContent = displaySecondary;
-  if ($('mepDisplay')) $('mepDisplay').textContent = formatARS(State.mepPrice);
   if ($('mastMEP')) $('mastMEP').textContent = formatARS(State.mepPrice);
 
   const updateWidget = (id, value, isMonetary = false, isPercentage = false, cssClass = '') => {
@@ -743,7 +817,7 @@ async function handleAdd(e) {
 
   if (rawType === 'ar') {
     currency = 'ARS';
-    const isBono = State.bondsDb.some(x => x.symbol.toUpperCase() === ticker.toUpperCase());
+    const isBono = State.bondsDb.some(x => x.symbol.toUpperCase() === ticker);
     type = isBono ? 'BONO' : 'ACCION';
   } else if (rawType === 'crypto') {
     type = 'CRYPTO';
@@ -756,7 +830,7 @@ async function handleAdd(e) {
   const cache = Storage.get(CONFIG.LS_CACHE, {});
   delete cache[ticker];
   Storage.set(CONFIG.LS_CACHE, cache);
-  priceFailedAt.delete(ticker.toUpperCase());
+  priceFailedAt.delete(ticker);
 
   tickerInputEl.value = '';
   qtyInput.value = '';
@@ -781,7 +855,6 @@ function initClocks() {
    SELECTOR DE MONEDA BASE
 ═══════════════════════════════════════════════ */
 function renderCurrencySelector() {
-  // Eliminar instancia previa si existe
   const existing = document.getElementById('currency-selector-widget');
   if (existing) existing.remove();
 
@@ -808,10 +881,8 @@ function renderCurrencySelector() {
         🇦🇷 ARS
       </button>
     </div>
-    <span class="currency-mep-rate">MEP: ${formatARS(State.mepPrice)}</span>
   `;
 
-  // Insertar debajo de la tabla de posiciones
   const tableCard = document.querySelector('.table-card');
   if (tableCard) {
     tableCard.insertAdjacentElement('afterend', widget);
@@ -819,10 +890,9 @@ function renderCurrencySelector() {
     widget.style.justifySelf = 'center';
     widget.style.marginTop = 'var(--space-lg)';
   } else {
-    document.body.appendChild(widget); // Fallback seguro
+    document.body.appendChild(widget);
   }
 
-  // Event listeners
   widget.querySelectorAll('.currency-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       const selected = btn.dataset.currency;
@@ -831,15 +901,10 @@ function renderCurrencySelector() {
       State.baseCurrency = selected;
       Storage.set(CONFIG.LS_CURRENCY, selected);
 
-      // Actualizar botones
       widget.querySelectorAll('.currency-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.currency === selected);
         b.setAttribute('aria-pressed', b.dataset.currency === selected);
       });
-
-      // Actualizar tasa MEP en el widget
-      const rateEl = widget.querySelector('.currency-mep-rate');
-      if (rateEl) rateEl.textContent = `MEP: ${formatARS(State.mepPrice)}`;
 
       NotificationManager.show('info', 'Moneda cambiada', `Visualizando en ${selected} — conversión por Dólar MEP.`, 3500);
       await renderAll();
@@ -853,11 +918,9 @@ function renderCurrencySelector() {
 document.addEventListener('DOMContentLoaded', async () => {
   initClocks();
 
-  // ── Cargar preferencia de moneda base ──────────────────────────────────
   State.baseCurrency = Storage.get(CONFIG.LS_CURRENCY, 'USD') || 'USD';
   renderCurrencySelector();
 
-  // Cargar base de datos de bonos
   try {
     const bondsRes = await fetch(API.BONDS_DATA);
     if (!bondsRes.ok) throw new Error(`HTTP ${bondsRes.status}`);
@@ -880,7 +943,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   await getMepPrice();
   State.positions = Storage.get(CONFIG.LS_POSITIONS, []);
 
-  // ── Fix: reclasificar posiciones ARS guardadas como ACCION que son BONO ─
   if (State.bondsDb.length > 0) {
     let changed = false;
     State.positions = State.positions.map(pos => {
@@ -908,7 +970,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   await renderAll();
 
-  // Cargar widget de bonos (top TIR)
   if ($('bondsInsightContainer')) await renderBondsInsightWidget();
 
   const addBtn = $('addBtn');
@@ -940,4 +1001,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   NotificationManager.show('info', 'Sistema Listo', 'Motor de riesgo e interfaz sincronizados.', 4000);
+
+  // Marcar el dashboard como listo para que el registro de fichas
+  // pueda disparar re-render sin condiciones de carrera.
+  window.__amygdaleReady = true;
+  if (_fichas.size > 0) scheduleFichaRender();
 });

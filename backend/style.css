@@ -3,6 +3,10 @@
  * Papel y tinta · serif editorial · cifras tabulares · sin sombras
  *
  * Orden: reset → tokens → base → tipografía → componentes → utilidades → responsive
+ *
+ * v3.7: MEP consolidado en el dateline (#mastMEP + #mastStatus).
+ *       Eliminados .mep-widget, .mep-label, .mep-value, .mep-status,
+ *       .currency-mep-rate y sus overrides responsive.
  */
 
 /* ───────── 1. Reset ───────── */
@@ -76,7 +80,7 @@ h1, h2, h3, .card-title {
   color: var(--ink-tertiary);
 }
 
-.metric-val, .total-amount, .metric-sub, .clock-row, .mep-widget,
+.metric-val, .total-amount, .metric-sub, .clock-row,
 .table-card td, .table-card th, .add-form input, .type-btn, .range-btn,
 .currency-selector-widget, .currency-btn, .price-display, .dateline,
 .notification-title, .notification-message, .error-msg, .risk-box, .no-risk {
@@ -112,11 +116,6 @@ h1, h2, h3, .card-title {
 .subtitle { font-size: 0.95rem; margin-top: var(--space-sm); }
 .clock-row { font-size: 0.72rem; color: var(--ink-secondary); margin-top: var(--space-md); display: flex; gap: var(--space-sm); }
 .clock-sep { opacity: 0.4; }
-
-.mep-widget { display: flex; align-items: baseline; gap: 0.35rem; margin-top: var(--space-xs); font-size: 0.78rem; flex-wrap: wrap; }
-.mep-label { color: var(--ink-tertiary); }
-.mep-value { font-weight: 600; color: var(--ink-primary); }
-.mep-status { font-size: 0.68rem; color: var(--ink-tertiary); }
 
 .total-block { text-align: right; padding-left: var(--space-lg); border-left: 1px solid var(--rule-hairline); }
 .total-label { font-size: 0.72rem; }
@@ -231,7 +230,6 @@ h1, h2, h3, .card-title {
 }
 .currency-btn:hover:not(.active) { background: var(--bg-hover); }
 .currency-btn.active { background: var(--ink-primary); color: var(--bg-paper); border-color: var(--ink-primary); }
-.currency-mep-rate { font-size: 0.65rem; color: var(--ink-tertiary); padding-left: var(--space-md); border-left: 1px solid var(--rule-hairline); }
 
 /* ───────── 12. Riesgo y bonos ───────── */
 .risk-alerts-container { margin-top: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-sm); }
@@ -370,8 +368,6 @@ canvas { background: transparent; }
 
 /* ───────── 16. Responsive (consolidado por breakpoint) ───────── */
 
-/* ≥ 1100px no necesita overrides */
-
 /* max-width: 1100px */
 @media (max-width: 1100px) {
   .assets-list { grid-template-columns: repeat(2, 1fr); }
@@ -411,7 +407,6 @@ canvas { background: transparent; }
   .total-block { width: 100%; text-align: left; border-left: none; padding-left: 0; border-top: 1px solid var(--rule-hairline); padding-top: var(--space-md); }
   .total-block .metric-sub { text-align: left !important; }
   .currency-selector-widget { flex-wrap: wrap; }
-  .currency-mep-rate { border-left: none; padding-left: 0; }
 }
 
 /* max-width: 500px */
