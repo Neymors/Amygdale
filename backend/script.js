@@ -953,13 +953,8 @@ function initClocks() {
    SELECTOR DE MONEDA BASE
 ═══════════════════════════════════════════════ */
 function renderCurrencySelector() {
-  const existing = document.getElementById('currency-selector-widget');
-  if (existing) existing.remove();
-
-  const widget = document.createElement('div');
-  widget.id = 'currency-selector-widget';
-  widget.className = 'currency-selector-widget';
-  widget.setAttribute('aria-label', 'Selector de moneda base');
+  const widget = document.getElementById('currency-selector-widget');
+  if (!widget) return;
 
   widget.innerHTML = `
     <span class="currency-selector-label">Ver en:</span>
@@ -968,28 +963,14 @@ function renderCurrencySelector() {
         class="currency-btn ${State.baseCurrency === 'USD' ? 'active' : ''}"
         data-currency="USD"
         aria-pressed="${State.baseCurrency === 'USD'}"
-        title="Ver todo en Dólares (USD)">
-        🇺🇸 USD
-      </button>
+        title="Ver todo en Dólares (USD)">USD</button>
       <button
         class="currency-btn ${State.baseCurrency === 'ARS' ? 'active' : ''}"
         data-currency="ARS"
         aria-pressed="${State.baseCurrency === 'ARS'}"
-        title="Ver todo en Pesos Argentinos (ARS) — usa Dólar MEP">
-        🇦🇷 ARS
-      </button>
+        title="Ver todo en Pesos Argentinos (ARS) — usa Dólar MEP">ARS</button>
     </div>
   `;
-
-  const tableCard = document.querySelector('.table-card');
-  if (tableCard) {
-    tableCard.insertAdjacentElement('afterend', widget);
-    widget.style.gridColumn = '1 / -1';
-    widget.style.justifySelf = 'center';
-    widget.style.marginTop = 'var(--space-lg)';
-  } else {
-    document.body.appendChild(widget);
-  }
 
   widget.querySelectorAll('.currency-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
@@ -1004,7 +985,8 @@ function renderCurrencySelector() {
         b.setAttribute('aria-pressed', b.dataset.currency === selected);
       });
 
-      NotificationManager.show('info', 'Moneda cambiada', `Visualizando en ${selected} — conversión por Dólar MEP.`, 3500);
+      NotificationManager.show('info', 'Moneda cambiada',
+        `Visualizando en ${selected} — conversión por Dólar MEP.`, 3500);
       await renderAll();
     });
   });
