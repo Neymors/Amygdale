@@ -1,19 +1,13 @@
 /**
  * Amygdalé — Financial Dashboard & Risk Control
  * Vanilla JS | Local-First | Amygdalé API + Yahoo + CoinGecko + DolarApi
- * Version: 3.8 — Modelo mixto: .md = posición · API = precio · sistema = tenencia
+ * Version: 3.9 — Selector de moneda integrado en los relojes (BA=ARS, NY=USD)
  *
- * Cambios v3.8:
- *  - Nuevo window.AmygdalePositions.syncFromMd(): las fichas .md SON las posiciones.
- *    Reemplaza las posiciones fromMd previas; respeta las manuales del formulario.
- *  - Tenencia (days) calculada automáticamente desde la primera "Compra" en los
- *    boletos del cuerpo del .md (extractFirstPurchaseDate + computeHoldingDays).
- *  - Parser YAML mínimo de frontmatter (parseFrontmatter).
- *  - AmygdaleFichas conserva la función de override de precio cuando el .md trae
- *    un campo `price` explícito. Si no, la API manda.
- *  - Botón ↻ Recargar fichas expuesto en DOMContentLoaded.
- *  - deletePos bloquea el borrado de posiciones gestionadas por .md.
- *  - MEP único en el dateline (#mastMEP + #mastStatus). Sin duplicados.
+ * Cambios v3.9:
+ *  - Eliminado el widget "Ver en: USD|ARS". Ahora el cambio de moneda se hace
+ *    haciendo clic en los relojes de la cabecera (BA = ARS, NY = USD).
+ *  - updateCurrencyUI(): resalta el reloj activo con negrita y subrayado.
+ *  - initClocks(): ya no inyecta el prefijo "BA " / "NY " (ahora está en el HTML).
  */
 'use strict';
 
@@ -158,8 +152,7 @@ function escapeHtml(str) {
 }
 
 /* ═══════════════════════════════════════════════
-   PARSER DE FRONTMATTER (.md)
-   YAML mínimo: clave: valor. Ignora listas, anidamientos y comentarios.
+   PARSER DE FRONTMATTER (.md) Y FECHAS
 ═══════════════════════════════════════════════ */
 function parseFrontmatter(raw) {
   if (!raw) return { data: {}, body: '' };
@@ -179,7 +172,6 @@ function parseFrontmatter(raw) {
   return { data, body: m[2] };
 }
 
-/* Extrae la fecha más antigua de "DD/MM/YYYY : Compra ..." en el cuerpo */
 function extractFirstPurchaseDate(body) {
   const re = /(\d{2})\/(\d{2})\/(\d{4})\s*:\s*Compra/gi;
   let earliest = null, m;
@@ -191,7 +183,6 @@ function extractFirstPurchaseDate(body) {
   return earliest !== null ? new Date(earliest).toISOString().slice(0, 10) : null;
 }
 
-/* Tenencia viva: si hay firstPurchaseDate, se recalcula cada día */
 function computeHoldingDays(pos) {
   if (pos && pos.firstPurchaseDate) {
     const t = Date.parse(pos.firstPurchaseDate);
@@ -202,7 +193,6 @@ function computeHoldingDays(pos) {
 
 /* ═══════════════════════════════════════════════
    REGISTRO DE FICHAS .MD (override de PRECIO)
-   Solo se usa cuando el .md trae `price` explícito.
 ═══════════════════════════════════════════════ */
 const _fichas = new Map();
 let _fichaRenderTimer = null;
@@ -255,7 +245,6 @@ window.AmygdaleFichas = {
 
 /* ═══════════════════════════════════════════════
    SINCRONIZACIÓN DE POSICIONES DESDE .MD
-   Las fichas .md definen la posición. Las manuales se conservan.
 ═══════════════════════════════════════════════ */
 window.AmygdalePositions = {
   syncFromMd(fichas) {
@@ -299,7 +288,6 @@ window.AmygdalePositions = {
       });
     });
 
-    // Conservar manuales, reemplazar fromMd
     State.positions = [
       ...State.positions.filter(p => !p.fromMd),
       ...fromMd
@@ -439,7 +427,6 @@ const bondsReady = new Promise(resolve => { resolveBondsReady = resolve; });
 function getPrice(ticker, type) {
   const key = ticker.toUpperCase().trim();
 
-  // Ficha .md con precio explícito → prioridad absoluta
   const ficha = _fichas.get(key);
   if (ficha) {
     const isBono = type === 'BONO';
@@ -509,7 +496,6 @@ async function fetchPriceRaw(ticker, type) {
   const key = ticker.toUpperCase().trim();
   const now = Date.now();
 
-  // Defensa en profundidad
   const ficha = _fichas.get(key);
   if (ficha) {
     return {
@@ -618,7 +604,7 @@ async function processPositions() {
       currentPriceUSD,
       currentPriceOriginal: live.price,
       change: live.change,
-      days: computeHoldingDays(pos),    // ← tenencia viva
+      days: computeHoldingDays(pos),
       subtotalUSD,
       pnlAbsUSD,
       pnlPct,
@@ -645,6 +631,8 @@ async function renderAll() {
   const totalLabelEl = document.querySelector('.total-label');
   if (totalLabelEl) totalLabelEl.textContent = `Valor Total (${currencyLabel()})`;
 
+  updateCurrencyUI();
+
   const { processed, totalUSD } = await processPositions();
   const filtered = processed.filter(p => State.activeType === 'ALL' || p.type === State.activeType);
 
@@ -656,7 +644,7 @@ async function renderAll() {
   if (tbody) tbody.innerHTML = '';
 
   if (filtered.length === 0) {
-    if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="empty-row">Agregá tu primera posición para iniciar el análisis ↑</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="10" class="empty-row">Agregá tu primera posición o esperá la carga de fichas .md ↑</td></tr>`;
     bestAsset = { ticker: '—', change: 0 };
   } else {
     filtered.forEach((p, index) => {
@@ -876,7 +864,7 @@ async function renderBondsInsightWidget() {
 }
 
 /* ═══════════════════════════════════════════════
-   FORMULARIO (alta manual — atajo opcional)
+   FORMULARIO
 ═══════════════════════════════════════════════ */
 async function handleAdd(e) {
   e.preventDefault();
@@ -903,7 +891,6 @@ async function handleAdd(e) {
     return;
   }
 
-  // Si el ticker ya lo gestiona un .md, no se duplica desde el formulario
   const existing = State.positions.find(p => p.ticker.toUpperCase() === ticker);
   if (existing && existing.fromMd) {
     if (errorDiv) errorDiv.textContent = `${ticker} está gestionado por un archivo .md. Editá el archivo para cambiar la tenencia.`;
@@ -942,53 +929,20 @@ async function handleAdd(e) {
 function initClocks() {
   const updateClocks = () => {
     const options = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
-    if ($('clockAR')) $('clockAR').textContent = 'BA ' + new Date().toLocaleTimeString('es-AR', { ...options, timeZone: 'America/Argentina/Buenos_Aires' });
-    if ($('clockNY')) $('clockNY').textContent = 'NY ' + new Date().toLocaleTimeString('en-US', { ...options, timeZone: 'America/New_York' });
+    if ($('clockAR')) $('clockAR').textContent = new Date().toLocaleTimeString('es-AR', { ...options, timeZone: 'America/Argentina/Buenos_Aires' });
+    if ($('clockNY')) $('clockNY').textContent = new Date().toLocaleTimeString('en-US', { ...options, timeZone: 'America/New_York' });
   };
   setInterval(updateClocks, 1000);
   updateClocks();
 }
 
 /* ═══════════════════════════════════════════════
-   SELECTOR DE MONEDA BASE
+   CONTROL DE MONEDA (Relojes BA / NY)
 ═══════════════════════════════════════════════ */
-function renderCurrencySelector() {
-  const widget = document.getElementById('currency-selector-widget');
-  if (!widget) return;
-
-  widget.innerHTML = `
-    <span class="currency-selector-label">Ver en:</span>
-    <div class="currency-toggle" role="group" aria-label="Moneda de visualización">
-      <button
-        class="currency-btn ${State.baseCurrency === 'USD' ? 'active' : ''}"
-        data-currency="USD"
-        aria-pressed="${State.baseCurrency === 'USD'}"
-        title="Ver todo en Dólares (USD)">USD</button>
-      <button
-        class="currency-btn ${State.baseCurrency === 'ARS' ? 'active' : ''}"
-        data-currency="ARS"
-        aria-pressed="${State.baseCurrency === 'ARS'}"
-        title="Ver todo en Pesos Argentinos (ARS) — usa Dólar MEP">ARS</button>
-    </div>
-  `;
-
-  widget.querySelectorAll('.currency-btn').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const selected = btn.dataset.currency;
-      if (selected === State.baseCurrency) return;
-
-      State.baseCurrency = selected;
-      Storage.set(CONFIG.LS_CURRENCY, selected);
-
-      widget.querySelectorAll('.currency-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.currency === selected);
-        b.setAttribute('aria-pressed', b.dataset.currency === selected);
-      });
-
-      NotificationManager.show('info', 'Moneda cambiada',
-        `Visualizando en ${selected} — conversión por Dólar MEP.`, 3500);
-      await renderAll();
-    });
+function updateCurrencyUI() {
+  document.querySelectorAll('.clock-btn').forEach(btn => {
+    const isActive = btn.dataset.currency === State.baseCurrency;
+    btn.classList.toggle('active', isActive);
   });
 }
 
@@ -999,7 +953,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initClocks();
 
   State.baseCurrency = Storage.get(CONFIG.LS_CURRENCY, 'USD') || 'USD';
-  renderCurrencySelector();
+  updateCurrencyUI();
 
   try {
     const bondsRes = await fetch(API.BONDS_DATA);
@@ -1071,6 +1025,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  // Eventos para el selector de moneda basado en los relojes
+  document.querySelectorAll('.clock-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const selected = btn.dataset.currency;
+      if (selected === State.baseCurrency) return;
+
+      State.baseCurrency = selected;
+      Storage.set(CONFIG.LS_CURRENCY, selected);
+
+      updateCurrencyUI();
+      NotificationManager.show('info', 'Moneda cambiada', `Visualizando en ${selected} — conversión por Dólar MEP.`, 3500);
+      await renderAll();
+    });
+  });
+
   window.deletePos = async (index) => {
     const pos = State.positions[index];
     if (!pos) return;
@@ -1085,7 +1054,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     NotificationManager.show('info', 'Posición eliminada', `${pos.ticker} removido de la cartera.`, 3500);
   };
 
-  // Botón ↻ Recargar fichas (.md)
   const reloadBtn = $('reloadFichasBtn');
   if (reloadBtn && typeof window.loadAssetsFromMd === 'function') {
     reloadBtn.onclick = async () => {

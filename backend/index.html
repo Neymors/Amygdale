@@ -33,11 +33,15 @@
                 <h1>Amygdalé</h1>
                 <div class="subtitle">Second Brain Financial Control</div>
                 <div class="clock-row">
-                    <span id="clockAR">BA --:--:--</span>
+                    <button class="clock-btn" data-currency="ARS" type="button" title="Ver cartera en Pesos (ARS)">
+                        <span class="clock-city">BA</span>
+                        <span id="clockAR">--:--:--</span>
+                    </button>
                     <span class="clock-sep">|</span>
-                    <span id="clockNY">NY --:--:--</span>
-                    <span class="clock-sep">|</span>
-                    <div id="currency-selector-widget" class="currency-selector-widget"></div>
+                    <button class="clock-btn" data-currency="USD" type="button" title="Ver cartera en Dólares (USD)">
+                        <span class="clock-city">NY</span>
+                        <span id="clockNY">--:--:--</span>
+                    </button>
                 </div>
             </div>
             <div class="total-block">
