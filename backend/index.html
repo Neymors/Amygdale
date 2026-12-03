@@ -98,9 +98,12 @@
             </div>
         </section>
 
-        <!-- Formulario para agregar posición (atajo manual) -->
-        <section class="add-card">
-            <div class="card-title">Agregar Posición Manual</div>
+        <!-- Formulario para agregar posición (atajo manual, colapsable) -->
+        <details class="add-card" open>
+            <summary class="card-title add-card-summary">
+                <span>Agregar Posición Manual</span>
+                <span class="add-card-arrow" aria-hidden="true">▾</span>
+            </summary>
 
             <div class="type-selector" role="tablist">
                 <button type="button" class="type-btn active" data-type="ar" role="tab">Mercado Local (ARS/Bonos)</button>
@@ -122,7 +125,7 @@
             <p class="metric-sub" style="margin-top:var(--space-sm); color:var(--ink-tertiary);">
                 Los activos gestionados por archivos <code>.md</code> en <code>assets-md/</code> aparecen automáticamente y no se pueden duplicar desde aquí.
             </p>
-        </section>
+        </details>
 
         <!-- Tabla de posiciones -->
         <section class="table-card">

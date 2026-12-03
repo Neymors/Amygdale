@@ -196,6 +196,31 @@ h1, h2, h3, .card-title {
   max-height: 220px; overflow-y: auto; font-family: var(--font-data); font-size: 0.78rem;
 }
 
+/* ───────── Colapsable: Agregar Posición Manual ───────── */
+.add-card-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+.add-card-summary::-webkit-details-marker { display: none; }
+.add-card-summary::marker { display: none; content: ''; }
+
+.add-card-arrow {
+    display: inline-block;
+    font-size: 0.9em;
+    color: var(--ink-tertiary);
+    line-height: 1;
+    transform: rotate(-90deg);        /* cerrado: ▸ */
+    transition: transform 0.2s ease;
+}
+.add-card[open] .add-card-arrow {
+    transform: rotate(0);              /* abierto: ▾ */
+}
+
 /* ───────── 10. Tabla ───────── */
 .table-card { margin-bottom: var(--space-xl); }
 .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -230,6 +255,29 @@ h1, h2, h3, .card-title {
 }
 .currency-btn:hover:not(.active) { background: var(--bg-hover); }
 .currency-btn.active { background: var(--ink-primary); color: var(--bg-paper); border-color: var(--ink-primary); }
+
+/* ───────── Botón ↻ Recargar fichas ───────── */
+.card-header-row > .range-btn {
+    flex-shrink: 0;
+    margin-bottom: var(--space-md);   /* alinea con .card-title y .range-selector */
+    padding: 5px 12px;
+    font-size: 0.7rem;
+    background: var(--bg-card);
+    border: 1px solid var(--ink-primary);
+    color: var(--ink-primary);
+    font-family: var(--font-data);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+.card-header-row > .range-btn:hover:not(:disabled) {
+    background: var(--ink-primary);
+    color: var(--bg-paper);
+}
+.card-header-row > .range-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
 
 /* ───────── 12. Riesgo y bonos ───────── */
 .risk-alerts-container { margin-top: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-sm); }
