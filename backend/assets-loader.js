@@ -1,18 +1,13 @@
 /**
- * Amygdalé — Loader de activos .md (Opción B: lectura en runtime)
+ * Amygdalé — Loader de activos .md
  *
- * Fuente de verdad:
- *   .md  → definición del activo (ticker, mercado, moneda, categoría, tesis, notas)
- *          y, opcionalmente, cantidad / precio_compra / dias.
- *   localStorage / backup JSON / cifrado → posiciones cargadas desde la UI,
- *          historial, cachés y configuración. SIEMPRE ganan sobre el .md.
- *
- * Regla anti-sobrescritura:
- *   - Las posiciones que vienen del .md se marcan con fromMd:true.
- *   - Nunca se persisten en localStorage (Storage.set las filtra).
- *   - Si ya hay una posición guardada con el mismo ticker, el .md no la pisa.
- *
- * Se carga DESPUÉS de script.js (comparte Storage, State, CONFIG, renderAll).
+ * Responsabilidad:
+ *   - Leer /assets-md/index.json y los archivos .md.
+ *   - Parsear el frontmatter y el cuerpo (boletos).
+ *   - Pasar los datos a window.AmygdalePositions.syncFromMd() para actualizar la cartera.
+ *   - Pasar precios estáticos (si existen) a window.AmygdaleFichas.
+ *   - Renderizar las tarjetas visuales en #assetsList.
+ *   - Exponer window.loadAssetsFromMd() para el botón ↻ Recargar.
  */
 'use strict';
 
@@ -20,84 +15,14 @@ const AssetsMD = (() => {
   const CFG = {
     DIR: './assets-md/',
     INDEX: './assets-md/index.json',
-    LS_CACHE: 'amygdale_assets_md_v2',
+    LS_CACHE: 'amygdale_assets_md_v3',
     TTL: 30 * 60 * 1000,
-    REQUIRED: ['ticker', 'mercado', 'moneda_base', 'categoria'],
-    ENUMS: {
-      mercado: ['BYMA', 'US', 'CRYPTO'],
-      moneda_base: ['ARS', 'USD'],
-      categoria: ['CEDEAR', 'BONO', 'LETRA', 'ACCION', 'CRYPTO']
-    },
-    ALIASES: { CRIPTO: 'CRYPTO', CRIPTOMONEDA: 'CRYPTO', ACCIONES: 'ACCION', 'ACCIÓN': 'ACCION' },
     MARKED_CDN: 'https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js'
   };
 
-  const state = { assets: [], positions: [], issues: [] };
+  const state = { assets: [], issues: [] };
 
-  /* ───────── Parser YAML mínimo (clave: valor, listas inline, números) ───────── */
-  function parseScalar(raw) {
-    const v = raw.trim();
-    if (v === '') return '';
-    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) return v.slice(1, -1);
-    if (v.startsWith('[') && v.endsWith(']')) {
-      return v.slice(1, -1).split(',').map(s => parseScalar(s)).filter(s => s !== '');
-    }
-    if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
-    if (v === 'true') return true;
-    if (v === 'false') return false;
-    return v;
-  }
-
-  function parseFrontmatter(text) {
-    const clean = text.replace(/^\uFEFF/, '');
-    // 1) Formato con vallas ---  ...  ---
-    // 2) Formato sin vallas: l\u00EDneas "clave: valor" al inicio, hasta la primera l\u00EDnea en blanco
-    let block, body;
-    const m = clean.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-    if (m) {
-      block = m[1]; body = m[2];
-    } else {
-      const lines = clean.split(/\r?\n/);
-      let n = 0;
-      while (n < lines.length && /^[A-Za-z_][\w-]*\s*:/.test(lines[n])) n++;
-      if (n === 0) return { meta: null, body: clean };
-      block = lines.slice(0, n).join('\n');
-      body = lines.slice(n).join('\n');
-    }
-    const meta = {};
-    block.split(/\r?\n/).forEach(line => {
-      if (!line.trim() || line.trim().startsWith('#')) return;
-      const i = line.indexOf(':');
-      if (i < 1) return;
-      meta[line.slice(0, i).trim()] = parseScalar(line.slice(i + 1));
-    });
-    return { meta, body };
-  }
-
-  /* ───────── Validación ───────── */
-  function validate(file, meta) {
-    const issues = [];
-    if (!meta) return [`${file}: sin encabezado YAML (---).`];
-    CFG.REQUIRED.forEach(k => {
-      if (meta[k] === undefined || meta[k] === '') issues.push(`${file}: falta el campo "${k}".`);
-    });
-    Object.entries(CFG.ENUMS).forEach(([k, allowed]) => {
-      if (meta[k] && !allowed.includes(String(meta[k]).toUpperCase())) {
-        issues.push(`${file}: "${k}" inválido (${meta[k]}). Valores: ${allowed.join(', ')}.`);
-      }
-    });
-    ['cantidad', 'precio_compra'].forEach(k => {
-      if (meta[k] !== undefined && !(typeof meta[k] === 'number' && meta[k] > 0)) {
-        issues.push(`${file}: "${k}" debe ser un número positivo.`);
-      }
-    });
-    if ((meta.cantidad !== undefined) !== (meta.precio_compra !== undefined)) {
-      issues.push(`${file}: "cantidad" y "precio_compra" deben ir juntos.`);
-    }
-    return issues;
-  }
-
-  /* ───────── Markdown → HTML sanitizado ───────── */
+  /* ───────── Utilidades de Markdown ───────── */
   function ensureMarked() {
     if (window.marked) return Promise.resolve(true);
     return new Promise(resolve => {
@@ -126,7 +51,6 @@ const AssetsMD = (() => {
 
   function renderMarkdown(md) {
     if (window.marked) return sanitize(window.marked.parse(md));
-    // Fallback sin librería: párrafos escapados
     return md.split(/\n{2,}/).map(p => `<p>${escapeHtml(p)}</p>`).join('');
   }
 
@@ -142,6 +66,7 @@ const AssetsMD = (() => {
     const listed = Array.isArray(idxRaw) ? idxRaw : idxRaw.files;
     const files = Array.isArray(listed) ? [...new Set(listed.map(f => String(f).trim()).filter(Boolean))] : listed;
     if (!Array.isArray(files)) throw new Error('index.json inválido: se esperaba { "files": [...] }');
+
     const settled = await Promise.allSettled(files.map(f => fetchText(CFG.DIR + f).then(t => ({ file: f, text: t }))));
     const raw = [];
     const errors = [];
@@ -163,81 +88,58 @@ const AssetsMD = (() => {
     try { localStorage.setItem(CFG.LS_CACHE, JSON.stringify({ ts: Date.now(), raw })); } catch { /* cuota */ }
   }
 
-  function build(raw, fetchErrors = []) {
+  /* ───────── Procesamiento ───────── */
+  function processRaw(raw, fetchErrors = []) {
     state.assets = [];
     state.issues = [...fetchErrors];
     const seen = new Set();
-    const seenFiles = new Set();
+
     raw.forEach(({ file, text }) => {
-      if (seenFiles.has(file)) return; // mismo archivo listado dos veces
-      seenFiles.add(file);
-      const { meta, body } = parseFrontmatter(text);
-      if (meta) {
-        ['mercado', 'categoria', 'moneda_base'].forEach(k => {
-          if (typeof meta[k] === 'string') {
-            const up = meta[k].trim().toUpperCase();
-            meta[k] = CFG.ALIASES[up] || up;
-          }
-        });
+      // Usar el parser oficial de script.js (v3.9)
+      const parser = window.AmygdaleUtils?.parseFrontmatter || (() => ({ data: {}, body: text }));
+      const { data: meta, body } = parser(text);
+
+      if (!meta || !meta.ticker) {
+        state.issues.push(`${file}: falta el campo obligatorio "ticker".`);
+        return;
       }
-      const issues = validate(file, meta);
-      state.issues.push(...issues);
-      if (!meta || !meta.ticker || !meta.mercado) return; // sin lo mínimo no se usa
+
       const ticker = String(meta.ticker).toUpperCase().trim();
-      if (seen.has(ticker)) { state.issues.push(`${file}: ticker duplicado (${ticker}), se ignora.`); return; }
+      if (seen.has(ticker)) {
+        state.issues.push(`${file}: ticker duplicado (${ticker}), se ignora.`);
+        return;
+      }
       seen.add(ticker);
+
+      // Guardar el asset con el meta limpio y el body (necesario para calcular días)
       state.assets.push({ file, ticker, meta, body });
     });
-    state.positions = state.assets
-      .filter(a => typeof a.meta.cantidad === 'number' && typeof a.meta.precio_compra === 'number'
-        && a.meta.cantidad > 0 && a.meta.precio_compra > 0)
-      .map(a => {
-        const cat = String(a.meta.categoria || '').toUpperCase();
-        return {
+
+    // 1. Actualizar posiciones en script.js
+    if (window.AmygdalePositions) {
+      const fichasParaSync = state.assets.map(a => ({
+        ...a.meta,
+        body: a.body // Pasamos el cuerpo para que extraiga las fechas de compra
+      }));
+      window.AmygdalePositions.syncFromMd(fichasParaSync);
+    }
+
+    // 2. Registrar overrides de precio (solo si el .md trae un campo "price")
+    if (window.AmygdaleFichas) {
+      const fichasConPrecio = state.assets
+        .filter(a => Number(a.meta.price) > 0)
+        .map(a => ({
           ticker: a.ticker,
-          type: (cat === 'BONO' || cat === 'LETRA') ? 'BONO' : cat === 'CRYPTO' ? 'CRYPTO' : 'ACCION',
-          qty: a.meta.cantidad,
-          ppc: a.meta.precio_compra,
-          currency: String(a.meta.moneda_base || 'USD').toUpperCase(),
-          days: Number(a.meta.dias) || 0,
-          fromMd: true
-        };
-      });
-  }
-
-  /* ───────── Convivencia con localStorage ───────── */
-  function patchStorage() {
-    if (typeof Storage === 'undefined' || Storage.__mdPatched) return;
-    const origGet = Storage.get.bind(Storage);
-    const origSet = Storage.set.bind(Storage);
-
-    Storage.get = (key, fallback) => {
-      const data = origGet(key, fallback);
-      if (key === CONFIG.LS_POSITIONS && Array.isArray(data)) {
-        const saved = data.filter(p => !p.fromMd);
-        const have = new Set(saved.map(p => p.ticker.toUpperCase()));
-        return [...saved, ...state.positions.filter(p => !have.has(p.ticker))];
-      }
-      return data;
-    };
-    Storage.set = (key, value) => {
-      if (key === CONFIG.LS_POSITIONS && Array.isArray(value)) value = value.filter(p => !p.fromMd);
-      return origSet(key, value);
-    };
-    Storage.__mdPatched = true;
-  }
-
-  async function mergeIntoState() {
-    if (typeof State === 'undefined' || !Array.isArray(State.positions)) return;
-    const have = new Set(State.positions.map(p => p.ticker.toUpperCase()));
-    const add = state.positions.filter(p => !have.has(p.ticker));
-    if (add.length) {
-      State.positions.push(...add.map(p => ({ ...p })));
-      if (typeof renderAll === 'function') await renderAll();
+          price: Number(a.meta.price),
+          change: Number(a.meta.change) || 0,
+          tir: a.meta.tir,
+          name: a.meta.name || a.ticker
+        }));
+      window.AmygdaleFichas.registerMany(fichasConPrecio);
     }
   }
 
-  /* ───────── UI: banner + fichas ───────── */
+  /* ───────── UI ───────── */
   function renderBanner() {
     const el = document.getElementById('assetsBanner');
     if (!el) return;
@@ -255,45 +157,50 @@ const AssetsMD = (() => {
       host.innerHTML = '<p class="empty-row">No hay fichas en /assets-md/.</p>';
       return;
     }
-    host.innerHTML = state.assets.map(a => `
+    host.innerHTML = state.assets.map(a => {
+      const tags = [a.meta.categoria, a.meta.mercado, a.meta.moneda_base].filter(Boolean).map(String);
+      return `
       <article class="asset-note">
         <header class="asset-note-head">
           <h3>${escapeHtml(a.ticker)}</h3>
-        <span class="asset-tag">${escapeHtml([...new Set([a.meta.categoria, a.meta.mercado, a.meta.moneda_base].filter(Boolean).map(String))].join(' · '))}</span>        </header>
+          <span class="asset-tag">${escapeHtml([...new Set(tags)].join(' · '))}</span>
+        </header>
         ${a.meta.tesis_corta ? `<p class="asset-thesis">${escapeHtml(String(a.meta.tesis_corta))}</p>` : ''}
         <details>
           <summary>Ver análisis</summary>
           <div class="md-body">${renderMarkdown(a.body)}</div>
         </details>
-      </article>`).join('');
+      </article>`;
+    }).join('');
   }
 
-  /* ───────── Init ───────── */
-  async function init() {
+  /* ───────── Init + Recarga manual ───────── */
+  async function load(forceFetch = false) {
     const cached = readCache();
-    const fresh = cached && (Date.now() - cached.ts < CFG.TTL);
+    const isFresh = cached && (Date.now() - cached.ts < CFG.TTL);
 
-    if (fresh) {
-      build(cached.raw);
+    if (!forceFetch && isFresh) {
+      processRaw(cached.raw);
     } else {
       try {
         const { raw, errors } = await fetchAll();
         if (raw.length) writeCache(raw);
-        build(raw.length ? raw : (cached ? cached.raw : []), errors);
+        processRaw(raw.length ? raw : (cached ? cached.raw : []), errors);
       } catch (e) {
         console.error('[AssetsMD]', e);
-        build(cached ? cached.raw : [], [`No se pudo cargar /assets-md/ (${e.message}). ${cached ? 'Usando caché local.' : ''}`]);
+        processRaw(cached ? cached.raw : [], [`No se pudo cargar /assets-md/ (${e.message}). ${cached ? 'Usando caché local.' : ''}`]);
       }
     }
 
     await ensureMarked();
     renderBanner();
     renderPanel();
-    await mergeIntoState();
   }
 
-  patchStorage();
-  document.addEventListener('DOMContentLoaded', init);
+  // Exponer función para el botón "↻ Recargar" de script.js
+  window.loadAssetsFromMd = () => load(true);
 
-  return { state, init, parseFrontmatter, validate };
+  document.addEventListener('DOMContentLoaded', () => load(false));
+
+  return { state, load, processRaw };
 })();
