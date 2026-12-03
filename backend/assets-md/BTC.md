@@ -4,9 +4,9 @@ mercado: CRYPTO
 moneda_base: USD
 categoria: CRYPTO
 tesis_corta: Reserva de valor descentralizada y escasez programada con enfoque de largo plazo.
-cantidad: 0.00005648
-precio_compra: 78498.42
-dias: 24
+cantidad: 0.00009031
+precio_compra: 69523.07
+dias: 29
 ---
 
 ### Tesis
@@ -25,4 +25,4 @@ Compra filosófica de reserva de valor y protección monetaria a largo plazo, co
 - 04/11/2026 : Compra de 0,00003981 BTC a 85.660,73 USD/BTC (Debitado: 5.431,29 ARS).
 - 15/11/2026 : Venta de 0,00000992 BTC a 67.109,12 USD/BTC (Acreditado: 1.044,54 ARS).
 - 23/11/2026 : Compra de 0,00002659 BTC a 66.800,94 USD/BTC (Debitado: 3.003,60 ARS).
-- 03/12/2026 : Compra de 0,00003383 BTC a 52.672,38 USD/BTC (Debitado: 1,79 USD)
+- 03/12/2026 : Compra de 0,00003383 BTC a 52.672,38 USDt/BTC (Debitado: 1,79 USDt).
