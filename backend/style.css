@@ -2,10 +2,7 @@
  * Amygdalé — Edición Editorial (estilo The New York Times)
  * Papel y tinta · serif editorial · cifras tabulares · sin sombras
  *
- * Orden: reset → tokens → base → tipografía → componentes → utilidades → responsive
- *
- * v3.9: Selector de moneda integrado en los relojes (BA=ARS, NY=USD).
- *       Eliminado el widget flotante de moneda.
+ * v4.0: Rediseño visual completo, integración de widgets, limpieza de código obsoleto.
  */
 
 /* ───────── 1. Reset ───────── */
@@ -14,6 +11,7 @@ ul, ol { list-style: none; }
 img, canvas, svg { display: block; max-width: 100%; }
 input, button, textarea, select { font: inherit; }
 button { background: none; border: none; cursor: pointer; color: inherit; }
+a { color: inherit; text-decoration: none; }
 
 /* ───────── 2. Tokens ───────── */
 :root {
@@ -36,8 +34,13 @@ button { background: none; border: none; cursor: pointer; color: inherit; }
   --font-data: 'IBM Plex Mono', 'Inter', ui-monospace, monospace;
   --font-ui: 'Inter', -apple-system, 'Segoe UI', sans-serif;
 
-  --space-xs: 0.25rem; --space-sm: 0.5rem; --space-md: 1rem;
-  --space-lg: 1.5rem; --space-xl: 2rem; --space-2xl: 2.5rem;
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 2.5rem;
+
   --radius: 2px;
   --notif-width: 360px;
 }
@@ -52,7 +55,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.container { max-width: 1280px; margin: 0 auto; padding: var(--space-lg) var(--space-xl) var(--space-2xl); }
+.container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: var(--space-lg) var(--space-xl) var(--space-2xl);
+}
 
 /* ───────── 4. Tipografía ───────── */
 h1, h2, h3, .card-title {
@@ -70,7 +77,7 @@ h1, h2, h3, .card-title {
   color: var(--ink-secondary);
 }
 
-.metric-label, .total-label {
+.metric-label, .total-label, .graham-widget h4 {
   font-family: var(--font-ui);
   font-size: 0.68rem;
   font-weight: 600;
@@ -82,7 +89,7 @@ h1, h2, h3, .card-title {
 .metric-val, .total-amount, .metric-sub, .clock-row,
 .table-card td, .table-card th, .add-form input, .type-btn, .range-btn,
 .price-display, .dateline, .notification-title, .notification-message,
-.error-msg, .risk-box, .no-risk {
+.error-msg, .risk-box, .no-risk, .graham-grid {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
@@ -114,14 +121,13 @@ h1, h2, h3, .card-title {
 .header h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); line-height: 1; }
 .subtitle { font-size: 0.95rem; margin-top: var(--space-sm); }
 
+/* Relojes interactivos (Selector de moneda) */
 .clock-row {
   font-size: 0.72rem; color: var(--ink-secondary);
   margin-top: var(--space-md); display: flex; gap: var(--space-sm);
   flex-wrap: wrap; align-items: center;
 }
 .clock-sep { opacity: 0.4; }
-
-/* Relojes clickeables (Selector de moneda) */
 .clock-btn {
   display: inline-flex;
   align-items: baseline;
@@ -189,7 +195,7 @@ h1, h2, h3, .card-title {
 .range-btn.active { background: var(--ink-primary); color: var(--bg-paper); border-color: var(--ink-primary); }
 .range-btn:hover:not(.active) { background: var(--bg-hover); }
 
-/* Botón ↻ Recargar fichas — hijo directo de .card-header-row */
+/* Botón de recarga (↻) */
 .card-header-row > .range-btn {
   flex-shrink: 0;
   margin-bottom: var(--space-md);
@@ -218,7 +224,7 @@ h1, h2, h3, .card-title {
 .chart-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-md); margin-top: var(--space-md); font-size: 0.7rem; }
 .leg-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--space-xs); }
 
-/* ───────── 9. Formulario (colapsable) ───────── */
+/* ───────── 9. Formulario (Colapsable) ───────── */
 .add-card { margin-bottom: var(--space-xl); }
 
 .add-card-summary {
@@ -245,7 +251,7 @@ h1, h2, h3, .card-title {
   transform: rotate(0);
 }
 
-.type-selector { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-md); }
+.type-selector { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-md); margin-top: var(--space-sm); }
 .type-btn {
   font-size: 0.7rem; padding: 5px var(--space-md);
   color: var(--ink-secondary); border: 1px solid var(--rule-hairline); border-radius: var(--radius);
@@ -274,7 +280,7 @@ h1, h2, h3, .card-title {
   max-height: 220px; overflow-y: auto; font-family: var(--font-data); font-size: 0.78rem;
 }
 
-/* ───────── 10. Tabla ───────── */
+/* ───────── 10. Tabla de Posiciones ───────── */
 .table-card { margin-bottom: var(--space-xl); }
 .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table-wrap table { width: 100%; border-collapse: collapse; text-align: left; min-width: 760px; }
@@ -293,20 +299,7 @@ h1, h2, h3, .card-title {
 .action-btn.delete:hover { color: var(--down); }
 .empty-row { text-align: center; padding: var(--space-xl); color: var(--ink-tertiary); font-style: italic; font-family: var(--font-reading); }
 
-/* ───────── 11. Riesgo y bonos ───────── */
-.risk-alerts-container { margin-top: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-sm); }
-.risk-box { padding: var(--space-sm) var(--space-md); border-left: 3px solid; font-size: 0.75rem; background: var(--bg-card); }
-.risk-box.warning { border-left-color: var(--warn); color: var(--warn); }
-.risk-box.danger { border-left-color: var(--down); color: var(--down); }
-.no-risk { padding: var(--space-md); text-align: center; color: var(--ink-tertiary); font-size: 0.75rem; }
-
-.bonds-insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0; border-top: 1px solid var(--rule-heavy); }
-.bond-insight-card { padding: var(--space-md); text-align: center; border-left: 1px solid var(--rule-hairline); }
-.bond-insight-card:first-child { border-left: none; }
-.bond-insight-sym { font-family: var(--font-data); font-weight: 600; }
-.bond-insight-metric { font-family: var(--font-data); font-size: 0.7rem; color: var(--ink-secondary); }
-
-/* ───────── 12. Fichas .md ───────── */
+/* ───────── 11. Fichas .md y Widget de Graham ───────── */
 .assets-banner {
   margin-bottom: var(--space-lg); padding: var(--space-sm) var(--space-md);
   border-left: 3px solid var(--warn); background: var(--bg-card);
@@ -328,24 +321,15 @@ h1, h2, h3, .card-title {
   border-left: 1px solid var(--rule-hairline);
   border-bottom: 1px solid var(--rule-hairline);
 }
-
-/* Primera columna de cada fila: sin regla ni sangría */
-.asset-note:nth-child(4n+1) {
-  border-left: none;
-  padding-left: 0;
-}
+.asset-note:nth-child(4n+1) { border-left: none; padding-left: 0; }
 
 .asset-note-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--space-sm); flex-wrap: wrap;
 }
 .asset-note-head h3 { font-size: 1.3rem; }
 .asset-tag { font-family: var(--font-data); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--ink-tertiary); text-transform: uppercase; }
 
-/* La tesis ocupa el espacio sobrante: "Ver análisis" queda alineado abajo en toda la fila */
 .asset-thesis {
   flex: 1;
   font-family: var(--font-reading);
@@ -355,13 +339,44 @@ h1, h2, h3, .card-title {
   max-width: 65ch;
 }
 
+/* Widget de Graham (Estilo Bloomberg/NYT) */
+.graham-widget {
+  margin-top: var(--space-sm);
+  margin-bottom: var(--space-md);
+  padding: var(--space-md);
+  background: var(--bg-hover);
+  border-left: 3px solid var(--ink-primary);
+}
+.graham-widget h4 {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: var(--space-sm);
+  padding-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--rule-hairline);
+}
+.graham-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md) var(--space-sm);
+}
+.graham-grid > div { display: flex; flex-direction: column; gap: 2px; }
+.graham-grid .metric-label { font-size: 0.6rem; }
+.graham-grid .price-display,
+.graham-grid span.up,
+.graham-grid span.down {
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
 .asset-note details { margin-top: auto; }
 .asset-note summary {
   cursor: pointer; font-family: var(--font-ui); font-size: 0.72rem; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-primary);
 }
 
-/* Contenido markdown (65ch, interlineado 1.65) */
+/* Contenido Markdown Expandido */
 .md-body {
   font-family: var(--font-reading); font-size: 0.95rem; line-height: 1.65;
   max-width: 65ch; margin-top: var(--space-md); color: var(--ink-primary);
@@ -375,10 +390,7 @@ h1, h2, h3, .card-title {
 .md-body ol { list-style: decimal; }
 .md-body li { margin-bottom: var(--space-xs); }
 .md-body a { color: var(--ink-primary); text-decoration: underline; text-underline-offset: 2px; }
-.md-body blockquote {
-  margin: var(--space-md) 0; padding: var(--space-xs) var(--space-md);
-  border-left: 3px solid var(--ink-primary); font-style: italic; color: var(--ink-secondary);
-}
+.md-body blockquote { margin: var(--space-md) 0; padding: var(--space-xs) var(--space-md); border-left: 3px solid var(--ink-primary); font-style: italic; color: var(--ink-secondary); }
 .md-body code { font-family: var(--font-data); font-size: 0.82em; background: var(--bg-hover); padding: 1px 4px; }
 .md-body pre { font-family: var(--font-data); font-size: 0.8rem; background: var(--bg-hover); padding: var(--space-md); overflow-x: auto; margin-bottom: var(--space-md); }
 .md-body pre code { background: none; padding: 0; }
@@ -386,6 +398,19 @@ h1, h2, h3, .card-title {
 .md-body th { text-align: left; border-top: 2px solid var(--rule-heavy); border-bottom: 1px solid var(--rule-heavy); padding: var(--space-xs) var(--space-sm); font-family: var(--font-ui); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .md-body td { border-bottom: 1px solid var(--rule-hairline); padding: var(--space-xs) var(--space-sm); }
 .md-body hr { border: none; border-top: 1px solid var(--rule-hairline); margin: var(--space-lg) 0; }
+
+/* ───────── 12. Riesgo y Bonos ───────── */
+.risk-alerts-container { margin-top: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-sm); }
+.risk-box { padding: var(--space-sm) var(--space-md); border-left: 3px solid; font-size: 0.75rem; background: var(--bg-card); }
+.risk-box.warning { border-left-color: var(--warn); color: var(--warn); }
+.risk-box.danger { border-left-color: var(--down); color: var(--down); }
+.no-risk { padding: var(--space-md); text-align: center; color: var(--ink-tertiary); font-size: 0.75rem; }
+
+.bonds-insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0; border-top: 1px solid var(--rule-heavy); }
+.bond-insight-card { padding: var(--space-md); text-align: center; border-left: 1px solid var(--rule-hairline); }
+.bond-insight-card:first-child { border-left: none; }
+.bond-insight-sym { font-family: var(--font-data); font-weight: 600; }
+.bond-insight-metric { font-family: var(--font-data); font-size: 0.7rem; color: var(--ink-secondary); }
 
 /* ───────── 13. Notificaciones ───────── */
 .notification-stack {
@@ -428,7 +453,7 @@ h1, h2, h3, .card-title {
 @keyframes pulse-opacity { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
 canvas { background: transparent; }
 
-/* ───────── 15. Responsive (consolidado por breakpoint) ───────── */
+/* ───────── 15. Responsive ───────── */
 
 /* max-width: 1100px */
 @media (max-width: 1100px) {
@@ -475,6 +500,8 @@ canvas { background: transparent; }
   .metrics-grid { grid-template-columns: 1fr; }
   .metric-card { border-left: none; padding-left: 0; border-top: 1px solid var(--rule-hairline); }
   .metric-card:first-child { border-top: none; }
+
+  .graham-grid { grid-template-columns: 1fr; } /* Grilla Graham a 1 columna en móviles */
 }
 
 /* ───────── 16. Accesibilidad: movimiento reducido ───────── */
