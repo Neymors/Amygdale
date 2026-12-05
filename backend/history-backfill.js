@@ -1,12 +1,18 @@
 /**
  * Amygdalé — Evolución histórica reconstruida desde los boletos de /assets-md/
  * Se carga DESPUÉS de script.js y assets-loader.js. Reemplaza renderLineChart.
+ *
+ * v1.1 — Anti-429:
+ *   - Pausa de 300 ms entre tickers en rebuild() (evita ráfagas a Yahoo).
+ *   - closes() alinea period2 a medianoche UTC, así la URL es estable
+ *     durante todo el día y el proxy del backend (/api/proxy) puede cachearla.
  */
 'use strict';
 (() => {
   const LS_KEY = 'amygdale_history_rebuilt_v1';
   const TTL = 6 * 60 * 60 * 1000;
   const DAY = 86400000;
+  const THROTTLE_MS = 300;
   const MEP_HIST = 'https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa';
   const OP_RE = /^-\s*(\d{2})\/(\d{2})\/(\d{4})\s*:\s*(Compra|Venta)\s+de\s+([\d.,]+)\s+\S+\s+a\s+([\d.,]+)\s+(ARS|USD)/i;
   const RANGE_DAYS = { '1m': 30, '6m': 182, '1y': 365 };
@@ -15,6 +21,7 @@
 
   const iso = d => d.toISOString().slice(0, 10);
   const num = s => Number(s.replace(/\./g, '').replace(',', '.')); // 1.234,56 -> 1234.56
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   /* ── Boletos del .md ── */
   function parseOps(body) {
@@ -40,10 +47,12 @@
 
   /* ── Datos históricos ── */
   async function closes(symbol, startMs) {
+    // period2 alineado a medianoche UTC → URL estable durante el día → cachea el proxy
+    const dayStartUTC = Math.floor(Date.now() / DAY) * DAY / 1000; // segundos, 00:00 UTC
     const data = await fetchWithProxy(`${API.YAHOO}${symbol}`, {
       interval: '1d',
       period1: Math.floor(startMs / 1000) - 7 * 86400,
-      period2: Math.floor(Date.now() / 1000)
+      period2: dayStartUTC
     });
     const r = data?.chart?.result?.[0];
     const map = new Map();
@@ -86,10 +95,14 @@
 
     const mepMap = await mepSeries();
     const priceArrs = [];
-    for (const x of list) { // secuencial: cuida el rate limit
+    for (const x of list) {
       const sym = yahooSymbol(x.a);
       let map = new Map();
-      if (sym) { try { map = await closes(sym, startMs); } catch (e) { console.warn('[History]', sym, e.message); } }
+      if (sym) {
+        try { map = await closes(sym, startMs); }
+        catch (e) { console.warn('[History]', sym, e.message); }
+        await sleep(THROTTLE_MS); // ← pausa anti-429 entre símbolos
+      }
       priceArrs.push(ffill(map, days));
     }
 

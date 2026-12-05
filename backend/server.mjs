@@ -143,52 +143,102 @@ fastify.get('/api/top/tir', async (request, reply) => {
 | RUTA: GET /api/proxy — Proxy CORS para APIs externas (Yahoo, CoinGecko, DolarAPI)
 |--------------------------------------------------------------------------
 */
+/* ───── Caché + dedupe para /api/proxy ───── */
+const PROXY_CACHE_TTL = 5 * 60 * 1000; // 5 min
+const proxyCache = new Map();          // url -> { ts, data }
+const proxyInflight = new Map();       // url -> Promise
+
+const ALLOWED_HOSTS = [
+  'query1.finance.yahoo.com',
+  'query2.finance.yahoo.com',
+  'api.coingecko.com',
+  'dolarapi.com',
+  'api.argentinadatos.com',   // necesario para history-backfill.js
+];
+
+async function fetchProxyOnce(url, hostToTry) {
+  const target = new URL(url);
+  if (hostToTry) target.hostname = hostToTry;
+  return axios.get(target.toString(), {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      'Accept': 'application/json, text/plain, */*',
+    },
+    timeout: 12000,
+    validateStatus: s => s < 500,
+  });
+}
+
 fastify.get('/api/proxy', async (request, reply) => {
-  const { url } = request.query
-
+  const { url } = request.query;
   if (!url) {
-    reply.status(400)
-    return { success: false, error: 'Parámetro url requerido' }
+    reply.status(400);
+    return { success: false, error: 'Parámetro url requerido' };
   }
 
-  // Whitelist de dominios permitidos para evitar SSRF
-  const ALLOWED_HOSTS = [
-    'query1.finance.yahoo.com',
-    'query2.finance.yahoo.com',
-    'api.coingecko.com',
-    'dolarapi.com',
-  ]
-
-  let parsed
-  try {
-    parsed = new URL(url)
-  } catch {
-    reply.status(400)
-    return { success: false, error: 'URL inválida' }
+  let parsed;
+  try { parsed = new URL(url); }
+  catch {
+    reply.status(400);
+    return { success: false, error: 'URL inválida' };
   }
-
   if (!ALLOWED_HOSTS.includes(parsed.hostname)) {
-    reply.status(403)
-    return { success: false, error: `Host no permitido: ${parsed.hostname}` }
+    reply.status(403);
+    return { success: false, error: `Host no permitido: ${parsed.hostname}` };
   }
+
+  // 1) Cache hit
+  const hit = proxyCache.get(url);
+  if (hit && Date.now() - hit.ts < PROXY_CACHE_TTL) return hit.data;
+
+  // 2) Dedupe: si ya hay una petición en vuelo para esta URL, reutilizala
+  if (proxyInflight.has(url)) return proxyInflight.get(url);
+
+  const task = (async () => {
+    try {
+      let res = await fetchProxyOnce(url);
+
+      // Fallback: si query1 da 429, probar query2
+      if (res.status === 429 && parsed.hostname === 'query1.finance.yahoo.com') {
+        res = await fetchProxyOnce(url, 'query2.finance.yahoo.com');
+      }
+
+      if (res.status >= 400) {
+        const err = new Error(`Upstream ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+
+      proxyCache.set(url, { ts: Date.now(), data: res.data });
+      // Limpieza básica de caché
+      if (proxyCache.size > 400) {
+        const now = Date.now();
+        for (const [k, v] of proxyCache) {
+          if (now - v.ts > PROXY_CACHE_TTL * 4) proxyCache.delete(k);
+        }
+      }
+      return res.data;
+    } finally {
+      proxyInflight.delete(url);
+    }
+  })();
+
+  proxyInflight.set(url, task);
 
   try {
-    const response = await axios.get(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Accept': 'application/json',
-      },
-      timeout: 10000,
-    })
-    return response.data
-  } catch (error) {
-    const status = error.response?.status || 502
-    request.log.error(`Proxy error [${url}]: ${error.message}`)
-    reply.status(status)
-    return { success: false, error: error.message }
+    return await task;
+  } catch (err) {
+    // Si tenemos caché vieja, servirla como stale-while-error
+    if (hit) {
+      request.log.warn(`Proxy ${url}: sirviendo caché vieja (${err.message})`);
+      return hit.data;
+    }
+    const status = err.status || 502;
+    request.log.error(`Proxy error [${url}]: ${err.message}`);
+    reply.status(status);
+    return { success: false, error: err.message };
   }
-})
-
+});
 /*
 |--------------------------------------------------------------------------
 | BUSCADOR UNIVERSAL (Acciones, Bonos, Criptos)
@@ -207,9 +257,9 @@ fastify.get('/api/search', async (request, reply) => {
     if (type === 'CRYPTO') {
       // Búsqueda en CoinGecko
       const res = await axios.get(`https://api.coingecko.com/api/v3/search?query=${q}`);
-      results = res.data.coins.map(c => ({ 
-        ticker: c.symbol.toUpperCase(), 
-        name: c.name 
+      results = res.data.coins.map(c => ({
+        ticker: c.symbol.toUpperCase(),
+        name: c.name
       }));
     } else {
       // Búsqueda en Yahoo Finance (Cubre Acciones y Bonos locales/internacionales)

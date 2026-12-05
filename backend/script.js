@@ -15,6 +15,7 @@
    CONFIGURACIÓN Y CONSTANTES
 ═══════════════════════════════════════════════ */
 const CONFIG = {
+  /* PROXY: '/api/proxy', */
   PROXY: '/api/proxy',
   LS_POSITIONS: 'portfolio_positions_v2',
   LS_CACHE: 'amygdale_price_cache_v1',
@@ -43,7 +44,7 @@ const API = {
 
 /* ═══════════════════════════════════════════════
    SISTEMA DE NOTIFICACIONES
-═══════════════════════════════════════════════ */
+══════════════════════════════════════════ */
 const NotificationManager = {
   activeHashes: new Set(),
 
