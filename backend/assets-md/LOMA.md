@@ -7,6 +7,14 @@ tesis_corta: Exposición local a cemento y construcción con sensibilidad al cic
 cantidad: 3
 precio_compra: 2870.36
 dias: 719
+graham_number: 1289.64
+margen_seguridad: -158.79
+per_x_pb: 150.69
+liquidez: 1.44
+ncav_accion: -672.4
+per: 82.57
+pb: 1.83
+roe: 2.14
 ---
 
 ### Tesis
