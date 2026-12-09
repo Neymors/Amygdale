@@ -504,6 +504,65 @@ canvas { background: transparent; }
   .graham-grid { grid-template-columns: 1fr; } /* Grilla Graham a 1 columna en móviles */
 }
 
+/* ───────── 11b. Graham Widget v2 — header con badge ───────── */
+
+.graham-widget .graham-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+  padding-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--rule-hairline);
+}
+
+/* Neutraliza el border-bottom duplicado del h4 original */
+.graham-widget .graham-header h4 {
+  margin: 0;
+  padding: 0;
+  border: none;
+  flex: 1;
+}
+
+.graham-signal {
+  font-family: var(--font-data);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 3px 8px;
+  border-radius: 2px;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.graham-signal-pass  { background: var(--up);   color: var(--bg-paper); }
+.graham-signal-warn  { background: var(--warn); color: var(--bg-paper); }
+.graham-signal-fail  { background: var(--bg-card); color: var(--down);
+                       border: 1px solid var(--down); }
+
+.graham-grid .graham-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  border-bottom: 1px dotted var(--rule-hairline);
+}
+
+.graham-grid .graham-item:nth-last-child(-n+2) {
+  border-bottom: none;
+}
+
+.graham-grid .graham-item .metric-label {
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+}
+
+.graham-grid .graham-item .price-display {
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
 /* ───────── 16. Accesibilidad: movimiento reducido ───────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

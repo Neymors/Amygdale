@@ -1081,10 +1081,88 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 /* ═══════════════════════════════════════════════
+   WIDGET GRAHAM — render HTML desde frontmatter
+═══════════════════════════════════════════════ */
+function renderGrahamWidget(fm) {
+  if (!fm) return '';
+  const KEYS = ['graham_number', 'margen_seguridad', 'per_x_pb',
+                'liquidez', 'ncav_accion', 'per', 'pb', 'roe'];
+  if (!KEYS.some(k => fm[k] !== undefined && fm[k] !== '')) return '';
+
+  const gn    = Number(fm.graham_number);
+  const marg  = Number(fm.margen_seguridad);
+  const perpb = Number(fm.per_x_pb);
+  const liq   = Number(fm.liquidez);
+  const ncav  = Number(fm.ncav_accion);
+  const per   = Number(fm.per);
+  const pb    = Number(fm.pb);
+  const roe   = Number(fm.roe);
+  const moneda = String(fm.moneda_base || 'ARS').toUpperCase();
+  const fmtMoney = moneda === 'ARS' ? formatARS : formatUSD;
+
+  const passPerPb = perpb > 0 && perpb <= 22.5;
+  const passLiq   = liq >= 2;
+  const passMarg  = marg > 0;
+  const passed    = [passPerPb, passLiq, passMarg].filter(Boolean).length;
+
+  let signal, signalCls;
+  if (passed === 3)     { signal = 'APTA';           signalCls = 'graham-signal-pass'; }
+  else if (passed >= 1) { signal = `PARCIAL ${passed}/3`; signalCls = 'graham-signal-warn'; }
+  else                  { signal = 'NO PASA';        signalCls = 'graham-signal-fail'; }
+
+  const ok  = (v) => v ? '✓' : '✗';
+  const cls = (v) => v ? 'up' : 'down';
+
+  return `
+    <div class="graham-widget">
+      <div class="graham-header">
+        <h4>Análisis Graham</h4>
+        <span class="graham-signal ${signalCls}">${signal}</span>
+      </div>
+      <div class="graham-grid">
+        <div class="graham-item">
+          <span class="metric-label">Graham Number</span>
+          <span class="price-display">${fmtMoney(gn)}</span>
+        </div>
+        <div class="graham-item">
+          <span class="metric-label">Margen de Seguridad</span>
+          <span class="price-display ${cls(passMarg)}">${formatPct(marg)}</span>
+        </div>
+        <div class="graham-item">
+          <span class="metric-label">PER</span>
+          <span class="price-display">${per.toFixed(2)}</span>
+        </div>
+        <div class="graham-item">
+          <span class="metric-label">P/B</span>
+          <span class="price-display">${pb.toFixed(2)}</span>
+        </div>
+        <div class="graham-item criteria">
+          <span class="metric-label">PER × P/B ≤ 22.5</span>
+          <span class="price-display ${cls(passPerPb)}">${perpb.toFixed(2)} ${ok(passPerPb)}</span>
+        </div>
+        <div class="graham-item criteria">
+          <span class="metric-label">Liquidez ≥ 2.0</span>
+          <span class="price-display ${cls(passLiq)}">${liq.toFixed(2)} ${ok(passLiq)}</span>
+        </div>
+        <div class="graham-item">
+          <span class="metric-label">NCAV/Acción</span>
+          <span class="price-display ${ncav >= 0 ? 'up' : 'down'}">${fmtMoney(ncav)}</span>
+        </div>
+        <div class="graham-item">
+          <span class="metric-label">ROE</span>
+          <span class="price-display">${roe.toFixed(2)}%</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ═══════════════════════════════════════════════
    EXPORTS (para assets-loader.js)
 ═══════════════════════════════════════════════ */
 window.AmygdaleUtils = {
   parseFrontmatter,
   extractFirstPurchaseDate,
-  computeHoldingDays
+  computeHoldingDays,
+  renderGrahamWidget
 };

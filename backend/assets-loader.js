@@ -1,206 +1,295 @@
 /**
- * Amygdalé — Loader de activos .md
+ * Amygdalé — Cargador de fichas .md
+ * Lee assets-md/*.md, extrae frontmatter + cuerpo y alimenta:
+ *   - AmygdaleFichas (override de precio, SOLO si el .md lo trae)
+ *   - AmygdalePositions (sincroniza cantidad/PPC/moneda)
+ *   - Panel #assetsList (render visual de las fichas)
+ *   - Banner #assetsBanner (avisos de validación)
  *
- * Responsabilidad:
- *   - Leer /assets-md/index.json y los archivos .md.
- *   - Parsear el frontmatter y el cuerpo (boletos).
- *   - Pasar los datos a window.AmygdalePositions.syncFromMd() para actualizar la cartera.
- *   - Pasar precios estáticos (si existen) a window.AmygdaleFichas.
- *   - Renderizar las tarjetas visuales en #assetsList.
- *   - Exponer window.loadAssetsFromMd() para el botón ↻ Recargar.
+ * Requiere: script.js (AmygdaleUtils, AmygdaleFichas, AmygdalePositions)
+ * Version: 4.0 — Graham widget integrado
  */
 'use strict';
 
-const AssetsMD = (() => {
-  const CFG = {
-    DIR: './assets-md/',
-    INDEX: './assets-md/index.json',
-    LS_CACHE: 'amygdale_assets_md_v3',
-    TTL: 30 * 60 * 1000,
-    MARKED_CDN: 'https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js'
-  };
+(function () {
 
-  const state = { assets: [], issues: [] };
+  /* ═══════════════════════════════════════════════
+     CONFIG
+  ═══════════════════════════════════════════════ */
+  const MD_BASE = './assets-md/';
+  const MANIFEST_URL = `${MD_BASE}index.json`;
+  // Fallback si no existe index.json
+  const FALLBACK_TICKERS = ['LOMA'];
 
-  /* ───────── Utilidades de Markdown ───────── */
-  function ensureMarked() {
-    if (window.marked) return Promise.resolve(true);
-    return new Promise(resolve => {
-      const s = document.createElement('script');
-      s.src = CFG.MARKED_CDN;
-      s.onload = () => resolve(true);
-      s.onerror = () => resolve(false);
-      document.head.appendChild(s);
-    });
+  /* ═══════════════════════════════════════════════
+     UTILIDADES INTERNAS
+  ═══════════════════════════════════════════════ */
+  function fetchText(url) {
+    return fetch(url, { cache: 'no-store' })
+      .then(res => res.ok ? res.text() : null)
+      .catch(() => null);
   }
 
-  function sanitize(html) {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    doc.querySelectorAll('script,iframe,object,embed,style,link,meta').forEach(n => n.remove());
-    doc.body.querySelectorAll('*').forEach(el => {
-      [...el.attributes].forEach(a => {
-        const name = a.name.toLowerCase();
-        const val = a.value.trim().toLowerCase();
-        if (name.startsWith('on') || ((name === 'href' || name === 'src') && val.startsWith('javascript:'))) {
-          el.removeAttribute(a.name);
+  async function listMdFiles() {
+    // 1) Intentar manifest index.json
+    const raw = await fetchText(MANIFEST_URL);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed)
+          ? parsed
+          : (parsed.files || parsed.tickers);
+        if (Array.isArray(list) && list.length > 0) {
+          return list.map(x => String(x).replace(/\.md$/i, ''));
         }
-      });
-    });
-    return doc.body.innerHTML;
+      } catch (e) {
+        console.warn('[Assets] index.json inválido, usando fallback:', e.message);
+      }
+    }
+    // 2) Fallback hardcodeado
+    return FALLBACK_TICKERS.slice();
   }
 
+  /* ═══════════════════════════════════════════════
+     MARKDOWN RENDER (simple, sin dependencias)
+  ═══════════════════════════════════════════════ */
   function renderMarkdown(md) {
-    if (window.marked) return sanitize(window.marked.parse(md));
-    return md.split(/\n{2,}/).map(p => `<p>${escapeHtml(p)}</p>`).join('');
-  }
+    if (!md) return '';
+    let html = md
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
 
-  /* ───────── Carga + caché ───────── */
-  async function fetchText(url) {
-    const res = await fetch(url, { cache: 'no-cache' });
-    if (!res.ok) throw new Error(`HTTP ${res.status} en ${url}`);
-    return res.text();
-  }
+    // Bloques de código ``` ... ```
+    html = html.replace(/```([\s\S]*?)```/g, (_m, code) =>
+      `<pre><code>${code.replace(/^\n+|\n+$/g, '')}</code></pre>`);
 
-  async function fetchAll() {
-    const idxRaw = JSON.parse(await fetchText(CFG.INDEX));
-    const listed = Array.isArray(idxRaw) ? idxRaw : idxRaw.files;
-    const files = Array.isArray(listed) ? [...new Set(listed.map(f => String(f).trim()).filter(Boolean))] : listed;
-    if (!Array.isArray(files)) throw new Error('index.json inválido: se esperaba { "files": [...] }');
+    // Código inline
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
 
-    const settled = await Promise.allSettled(files.map(f => fetchText(CFG.DIR + f).then(t => ({ file: f, text: t }))));
-    const raw = [];
-    const errors = [];
-    settled.forEach((r, i) => {
-      if (r.status === 'fulfilled') raw.push(r.value);
-      else errors.push(`${files[i]}: no se pudo leer (${r.reason.message}).`);
-    });
-    return { raw, errors };
-  }
+    // Headers (de más específico a más general)
+    html = html.replace(/^######\s+(.*)$/gm, '<h6>$1</h6>');
+    html = html.replace(/^#####\s+(.*)$/gm, '<h5>$1</h5>');
+    html = html.replace(/^####\s+(.*)$/gm, '<h4>$1</h4>');
+    html = html.replace(/^###\s+(.*)$/gm, '<h3>$1</h3>');
+    html = html.replace(/^##\s+(.*)$/gm, '<h2>$1</h2>');
+    html = html.replace(/^#\s+(.*)$/gm, '<h1>$1</h1>');
 
-  function readCache() {
-    try {
-      const c = JSON.parse(localStorage.getItem(CFG.LS_CACHE));
-      return c && Array.isArray(c.raw) ? c : null;
-    } catch { return null; }
-  }
+    // Separadores horizontales
+    html = html.replace(/^---\s*$/gm, '<hr>');
 
-  function writeCache(raw) {
-    try { localStorage.setItem(CFG.LS_CACHE, JSON.stringify({ ts: Date.now(), raw })); } catch { /* cuota */ }
-  }
+    // Negrita e itálica
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
-  /* ───────── Procesamiento ───────── */
-  function processRaw(raw, fetchErrors = []) {
-    state.assets = [];
-    state.issues = [...fetchErrors];
-    const seen = new Set();
+    // Links [texto](url)
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
 
-    raw.forEach(({ file, text }) => {
-      // Usar el parser oficial de script.js (v3.9)
-      const parser = window.AmygdaleUtils?.parseFrontmatter || (() => ({ data: {}, body: text }));
-      const { data: meta, body } = parser(text);
+    // Blockquote (ya escapado a &gt;)
+    html = html.replace(/^&gt;\s+(.*)$/gm, '<blockquote>$1</blockquote>');
 
-      if (!meta || !meta.ticker) {
-        state.issues.push(`${file}: falta el campo obligatorio "ticker".`);
-        return;
-      }
-
-      const ticker = String(meta.ticker).toUpperCase().trim();
-      if (seen.has(ticker)) {
-        state.issues.push(`${file}: ticker duplicado (${ticker}), se ignora.`);
-        return;
-      }
-      seen.add(ticker);
-
-      // Guardar el asset con el meta limpio y el body (necesario para calcular días)
-      state.assets.push({ file, ticker, meta, body });
+    // Listas no ordenadas (bloques de líneas con - o *)
+    html = html.replace(/(?:^[-*]\s+(.*)$\n?)+/gm, (match) => {
+      const items = match.trim().split('\n')
+        .map(l => l.replace(/^[-*]\s+/, '').trim())
+        .map(l => `<li>${l}</li>`)
+        .join('');
+      return `<ul>${items}</ul>`;
     });
 
-    // 1. Actualizar posiciones en script.js
-    if (window.AmygdalePositions) {
-      const fichasParaSync = state.assets.map(a => ({
-        ...a.meta,
-        body: a.body // Pasamos el cuerpo para que extraiga las fechas de compra
-      }));
-      window.AmygdalePositions.syncFromMd(fichasParaSync);
-    }
+    // Listas ordenadas (1. 2. 3.)
+    html = html.replace(/(?:^\d+\.\s+(.*)$\n?)+/gm, (match) => {
+      const items = match.trim().split('\n')
+        .map(l => l.replace(/^\d+\.\s+/, '').trim())
+        .map(l => `<li>${l}</li>`)
+        .join('');
+      return `<ol>${items}</ol>`;
+    });
 
-    // 2. Registrar overrides de precio (solo si el .md trae un campo "price")
-    if (window.AmygdaleFichas) {
-      const fichasConPrecio = state.assets
-        .filter(a => Number(a.meta.price) > 0)
-        .map(a => ({
-          ticker: a.ticker,
-          price: Number(a.meta.price),
-          change: Number(a.meta.change) || 0,
-          tir: a.meta.tir,
-          name: a.meta.name || a.ticker
-        }));
-      window.AmygdaleFichas.registerMany(fichasConPrecio);
-    }
+    // Párrafos: agrupar líneas sueltas
+    html = html.split(/\n{2,}/).map(block => {
+      const trimmed = block.trim();
+      if (!trimmed) return '';
+      if (/^<(h\d|ul|ol|pre|blockquote|hr)/.test(trimmed)) return trimmed;
+      return `<p>${trimmed.replace(/\n/g, '<br>')}</p>`;
+    }).join('\n');
+
+    return html;
   }
 
-  /* ───────── UI ───────── */
-  function renderBanner() {
-    const el = document.getElementById('assetsBanner');
-    if (!el) return;
-    if (!state.issues.length) { el.hidden = true; el.innerHTML = ''; return; }
-    el.hidden = false;
-    el.innerHTML = `<strong>Activos .md:</strong> ${state.issues.length} aviso(s)
-      <ul>${state.issues.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`;
-    console.warn('[AssetsMD]', state.issues);
+  /* ═══════════════════════════════════════════════
+     CARGA DE UNA FICHA
+  ═══════════════════════════════════════════════ */
+  async function loadFicha(ticker) {
+    const url = `${MD_BASE}${ticker}.md`;
+    const raw = await fetchText(url);
+    if (!raw) return null;
+
+    const parsed = window.AmygdaleUtils.parseFrontmatter(raw);
+    const fm = parsed.data || {};
+    const body = parsed.body || '';
+
+    const realTicker = String(fm.ticker || ticker).toUpperCase().trim();
+    if (!realTicker) return null;
+
+    const firstPurchaseDate = window.AmygdaleUtils.extractFirstPurchaseDate(body);
+
+    return {
+      ticker: realTicker,
+      file: url,
+      frontmatter: fm,
+      body,
+      firstPurchaseDate
+    };
   }
 
-  function renderPanel() {
-    const host = document.getElementById('assetsList');
-    if (!host) return;
-    if (!state.assets.length) {
-      host.innerHTML = '<p class="empty-row">No hay fichas en /assets-md/.</p>';
+  /* ═══════════════════════════════════════════════
+     RENDER: PANEL DE FICHAS
+  ═══════════════════════════════════════════════ */
+  function renderFichaCard(ficha, index) {
+    const fm = ficha.frontmatter || {};
+    const ticker = ficha.ticker;
+    const categoria = fm.categoria || fm.mercado || '—';
+    const tesis = fm.tesis_corta || '';
+    const moneda = String(fm.moneda_base || 'ARS').toUpperCase();
+
+    const grahamHtml = (typeof window.AmygdaleUtils.renderGrahamWidget === 'function')
+      ? window.AmygdaleUtils.renderGrahamWidget(fm)
+      : '';
+
+    const mdHtml = renderMarkdown(ficha.body);
+
+    return `
+      <article class="asset-note" data-ticker="${ticker}" data-index="${index}">
+        <div class="asset-note-head">
+          <h3>${ticker}</h3>
+          <span class="asset-tag">${categoria} · ${moneda}</span>
+        </div>
+        ${tesis ? `<p class="asset-thesis">${tesis}</p>` : ''}
+        ${grahamHtml}
+        <details>
+          <summary>Leer análisis completo</summary>
+          <div class="md-body">${mdHtml}</div>
+        </details>
+      </article>
+    `;
+  }
+
+  function renderFichasPanel(fichas) {
+    const list = document.getElementById('assetsList');
+    if (!list) return;
+
+    if (!fichas || fichas.length === 0) {
+      list.innerHTML = `<p class="empty-row">No hay fichas en <code>assets-md/</code>.</p>`;
       return;
     }
-    host.innerHTML = state.assets.map(a => {
-      const tags = [a.meta.categoria, a.meta.mercado, a.meta.moneda_base].filter(Boolean).map(String);
-      return `
-      <article class="asset-note">
-        <header class="asset-note-head">
-          <h3>${escapeHtml(a.ticker)}</h3>
-          <span class="asset-tag">${escapeHtml([...new Set(tags)].join(' · '))}</span>
-        </header>
-        ${a.meta.tesis_corta ? `<p class="asset-thesis">${escapeHtml(String(a.meta.tesis_corta))}</p>` : ''}
-        <details>
-          <summary>Ver análisis</summary>
-          <div class="md-body">${renderMarkdown(a.body)}</div>
-        </details>
-      </article>`;
-    }).join('');
+    list.innerHTML = fichas.map((f, i) => renderFichaCard(f, i)).join('');
   }
 
-  /* ───────── Init + Recarga manual ───────── */
-  async function load(forceFetch = false) {
-    const cached = readCache();
-    const isFresh = cached && (Date.now() - cached.ts < CFG.TTL);
+  /* ═══════════════════════════════════════════════
+     BANNER DE VALIDACIÓN
+  ═══════════════════════════════════════════════ */
+  function renderBanner(problemas) {
+    const banner = document.getElementById('assetsBanner');
+    if (!banner) return;
+    if (!problemas || problemas.length === 0) {
+      banner.hidden = true;
+      banner.innerHTML = '';
+      return;
+    }
+    banner.hidden = false;
+    banner.innerHTML = `
+      <strong>⚠️ ${problemas.length} ficha(s) con problemas:</strong>
+      <ul>${problemas.map(p => `<li>${p}</li>`).join('')}</ul>
+    `;
+  }
 
-    if (!forceFetch && isFresh) {
-      processRaw(cached.raw);
-    } else {
+  /* ═══════════════════════════════════════════════
+     FUNCIÓN PRINCIPAL EXPORTADA
+  ═══════════════════════════════════════════════ */
+  async function loadAssetsFromMd() {
+    console.log('[Assets] Buscando fichas en', MD_BASE);
+    const tickers = await listMdFiles();
+    console.log('[Assets] Archivos a cargar:', tickers);
+
+    const fichas = [];
+    const problemas = [];
+
+    for (const tk of tickers) {
       try {
-        const { raw, errors } = await fetchAll();
-        if (raw.length) writeCache(raw);
-        processRaw(raw.length ? raw : (cached ? cached.raw : []), errors);
-      } catch (e) {
-        console.error('[AssetsMD]', e);
-        processRaw(cached ? cached.raw : [], [`No se pudo cargar /assets-md/ (${e.message}). ${cached ? 'Usando caché local.' : ''}`]);
+        const ficha = await loadFicha(tk);
+        if (!ficha) {
+          problemas.push(`${tk}.md — no se pudo leer`);
+          continue;
+        }
+        const fm = ficha.frontmatter;
+
+        // Validaciones mínimas
+        const qty = Number(fm.cantidad ?? fm.qty);
+        const ppc = Number(fm.precio_compra ?? fm.ppc);
+        if (!Number.isFinite(qty) || qty <= 0) {
+          problemas.push(`${tk}.md — cantidad inválida (${fm.cantidad})`);
+        }
+        if (!Number.isFinite(ppc) || ppc <= 0) {
+          problemas.push(`${tk}.md — precio_compra inválido (${fm.precio_compra})`);
+        }
+
+        fichas.push(ficha);
+      } catch (err) {
+        console.error(`[Assets] Error en ${tk}:`, err);
+        problemas.push(`${tk}.md — ${err.message}`);
       }
     }
 
-    await ensureMarked();
-    renderBanner();
-    renderPanel();
+    // 1) Registrar en AmygdaleFichas SOLO si el .md trae precio explícito
+    //    (LOMA no lo trae → su precio viene de yfinance)
+    fichas.forEach(f => {
+      const fm = f.frontmatter;
+      const price = Number(fm.price ?? fm.precio_actual);
+      if (Number.isFinite(price) && price > 0) {
+        window.AmygdaleFichas.register(f.ticker, {
+          price,
+          change: Number(fm.change) || 0,
+          name: fm.tesis_corta || f.ticker
+        });
+      }
+    });
+
+    // 2) Sincronizar posiciones (cantidad, ppc, moneda, fecha compra)
+    window.AmygdalePositions.syncFromMd(
+      fichas.map(f => ({
+        ticker: f.ticker,
+        cantidad: f.frontmatter.cantidad ?? f.frontmatter.qty,
+        precio_compra: f.frontmatter.precio_compra ?? f.frontmatter.ppc,
+        moneda_base: f.frontmatter.moneda_base,
+        mercado: f.frontmatter.mercado,
+        categoria: f.frontmatter.categoria,
+        dias: f.frontmatter.dias,
+        firstPurchaseDate: f.firstPurchaseDate,
+        body: f.body
+      }))
+    );
+
+    // 3) Render del panel
+    renderFichasPanel(fichas);
+
+    // 4) Banner
+    renderBanner(problemas);
+
+    console.log(`[Assets] ${fichas.length} fichas cargadas, ${problemas.length} problemas`);
+    return fichas;
   }
 
-  // Exponer función para el botón "↻ Recargar" de script.js
-  window.loadAssetsFromMd = () => load(true);
+  /* ═══════════════════════════════════════════════
+     EXPORT + AUTO-CARGA
+  ═══════════════════════════════════════════════ */
+  window.loadAssetsFromMd = loadAssetsFromMd;
 
-  document.addEventListener('DOMContentLoaded', () => load(false));
+  document.addEventListener('DOMContentLoaded', () => {
+    loadAssetsFromMd().catch(err => {
+      console.error('[Assets] Error en auto-carga:', err);
+    });
+  });
 
-  return { state, load, processRaw };
 })();
